@@ -1,0 +1,52 @@
+dialog.tasks{width:550px;max-width:95vw;scrollbar-width:thin}
+.tasks #content{grid-template-columns:minmax(0,1fr);gap:12px}
+#taskSong{overflow-wrap:anywhere}
+.tasks #drop{min-height:64px}
+.taskOption,.resultBlock{border:1px solid #353e49;border-radius:12px;background:#1e232b;min-width:0}
+.taskOption:has(.optionBody:not([hidden])){border-color:#3e695c}
+.taskLabel,.checkLine{display:flex;align-items:center;gap:10px;cursor:pointer}
+.taskLabel{padding:13px 15px}
+.taskLabel b,.taskLabel small{display:block}
+.taskLabel b{font-size:15px;font-weight:600}
+.taskLabel small{font-size:12px;color:var(--muted);margin-top:2px}
+.taskOption input[type=checkbox]{accent-color:var(--mint);width:17px;height:17px;flex-shrink:0;margin:0;cursor:pointer}
+.optionBody{padding:14px;display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
+.taskLabel+.optionBody{border-top:1px solid #333c46}
+.optionBody select,.optionBody button{width:100%;font-size:14px;background:#161b21;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.optionBody button{color:var(--mint);border:1px dashed #578a79}
+.optionBody button:hover{background:#213a32}
+.optionBody select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.checkLine{font-size:13px}
+#taskSummary{padding:0 2px}
+.tasks #start{min-height:42px}
+#noPitch{display:flex;align-items:center;justify-content:space-between;padding:19px;border:1px dashed #3d4b54;border-radius:12px;gap:10px;margin:20px 0}
+#noPitch p{margin-top:4px;font-size:13px}
+#noPitch button{color:var(--mint)}
+body.practicing #noPitch,body.noPitch :is(.readout,#grid,.legends,#stat,#help,[data-tab=auto],[data-tab=notes]){display:none}
+body.noPitch:not(.practicing) #wave{height:105px;margin-top:14px}
+body.noPitch .card .mini{display:none}
+body.noPitch .card .row+.row{margin-top:12px}
+#libList.featureList{max-height:calc(85dvh - 232px);min-height:100px}
+.resultTop,.resultLine,.featureButtons{display:flex;align-items:center;gap:9px}
+.resultTop{padding:12px 14px}
+.resultTop button,.resultLine button{font-size:13px;padding:5px 10px}
+.resultLine{border-top:1px solid #303940;padding:6px 14px;font-size:14px}
+.resultLine span{flex:1}
+.resultLine small{font-size:13px}
+.featureButtons{flex-wrap:wrap;margin:4px 0}
+.libCard .libMore{letter-spacing:0!important;font-size:13px!important}
+.libModes button{color:#c3cdd9}
+#content #libError{color:var(--gold)}
+@media(max-width:850px){#studio .song{flex-wrap:wrap}#studio .song .intro{width:100%}#studio .song>i{display:none}}
+@media(max-width:600px){
+ dialog.tasks{padding:14px}
+ .taskLabel,.optionBody{padding:11px}
+ .resultTop{flex-wrap:wrap;padding:10px}
+ .resultTop .libInfo{flex-basis:100%}
+ .featureButtons button,.resultLine button{font-size:13px;padding:6px 9px}
+ #noPitch{flex-wrap:wrap}
+ #studio .song #pages button,#studio .song #export{padding:5px 7px;font-size:12px}
+ #studio .song #export svg{display:none}
+ .song #pages{gap:0}
+ .libCard button.libMore{justify-self:end}
+}

@@ -1,0 +1,90 @@
+.tracks{flex-wrap:wrap}
+.tracks button{padding:6px 15px}
+/* Keep both tool groups in one grid cell so switching views cannot rewrap the row. */
+.trackAside{display:grid;margin-left:auto;align-items:center;justify-items:end}
+.trackAside>*{grid-area:1/1}
+.smallTools{display:flex;gap:8px}
+body:not(.practicing) .smallTools,body.practicing #stat{visibility:hidden}
+.legends{flex-wrap:wrap;row-gap:6px}
+@media(max-width:850px){
+ .legends #model{order:1;flex-basis:100%;font-size:11px;letter-spacing:0}
+ .legends #model+i{display:none}
+}
+.keyPad,#mixDesk,#mixDesk label,.graphFooter,.graphFooter div{display:flex;align-items:center}
+.keyPad{gap:2px;padding:4px;background:#171a20;border:1px solid var(--edge);border-radius:11px}
+.keyPad span{color:var(--muted);padding:0 7px;font-size:13px}
+#studio .keyPad button{padding:0;width:33px;height:34px;border-color:transparent;background:none;font:18px 'Segoe UI';border-radius:7px}
+#studio .keyPad button:hover{background:#2a3038}
+#studio #keyValue{width:52px;font:600 14px 'Segoe UI','Microsoft Yahei';background:#252c34}
+#studio #keyValue.changed{color:var(--mint);background:#203d35;font:600 17px Consolas}
+#mixDesk{margin-top:10px;padding:9px 14px;gap:16px;background:#171c21;border:1px solid #303943;border-radius:12px;font-size:13px}
+#mixDesk label{gap:12px;flex:1;min-width:0;white-space:nowrap}
+#mixDesk input{flex:1;min-width:32px;height:5px;accent-color:var(--mint);cursor:pointer}
+#mixDesk #musicGain{accent-color:#91bdff}
+#mixDesk output{width:38px;font:15px Consolas;text-align:right;color:#a7f2cd}
+#mixDesk label+label output{color:#a8cbff}
+#mixDesk button{padding:5px 10px;background:#232a32}
+#mixDesk button:hover,.lineRange:hover{background:#313c46}
+body.mixing #songLines{height:calc(100dvh - 442px)}
+#lineLive{font:600 17px Consolas;min-width:46px;color:var(--mint);border-left:1px solid #39444c;padding-left:12px}
+#lineLive.uncertain,.lineRange.uncertain{color:var(--gold)}
+#highFilter,#lineAnalysis{font-size:13px;padding:5px 9px}
+.lineRange{font:14px Consolas,monospace;padding:6px 8px;color:#bdccdb;background:#222a32;border:1px solid #35414c;min-width:111px;margin-right:15px;gap:9px}
+.lineRange:after{content:'';width:5px;height:5px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin-top:-3px}
+.lineRange[aria-expanded=true]{border-color:#4a8972;background:#203d35;color:var(--mint)}
+.lineRange[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px}
+.lineRange.peak{color:#ffa6a1;border-color:#6d4747;background:#38282c}
+.phrase.current .lineRange:not(.peak,.uncertain){background:#24453e;border-color:#416857;color:#acffdc}
+.phrase:has(.melodyDetail){grid-template-rows:minmax(calc(var(--jp)*3.45),auto) auto;row-gap:0}
+.melodyDetail{grid-column:2/-1;background:#11171c;border:1px solid #34434b;border-radius:12px;padding:9px 12px;margin:0 0 14px;min-width:0}
+.graph{position:relative}.graph canvas{height:138px;cursor:pointer}
+.graph i{position:absolute;top:4px;bottom:4px;width:2px;background:white;pointer-events:none}
+.graphFooter{margin:5px 0 0;justify-content:space-between;gap:6px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.graphFooter div{gap:7px}.graphFooter button{font:14px Consolas;padding:4px 10px;color:var(--mint)}.graphFooter svg{width:15px}
+#noHigh{text-align:center;padding:45px 12px}
+@media(max-width:1000px){
+ #studio .tracks button{padding:6px 9px}
+ .keyPad span{display:none}
+ .lineRange{margin-right:6px;min-width:93px;font-size:13px}
+}
+@media(max-width:800px){
+ #mixDesk{gap:10px;flex-wrap:wrap;padding:9px 12px}
+ #mixDesk label{gap:6px;flex-basis:42%}
+ #mixDesk input{width:60px}
+ #mixDesk button{display:none}
+ .lyricTools{flex-wrap:wrap;height:auto;min-height:54px;padding:8px 0}
+ .lineRange{font-size:12px;min-width:78px;padding:6px;gap:6px}
+ #lineLive{font-size:14px;min-width:34px;padding-left:7px}
+ #highFilter,#lineAnalysis{font-size:12px;padding:5px}
+ .melodyDetail{grid-column:1/-1}
+}
+@media(max-width:600px){
+ .tracks>i{display:none}.tracks{justify-content:space-between}
+ #studio .tracks #mode button{padding:5px 7px;font-size:12px}
+ #mode button svg{display:none}
+ #studio .keyPad button{width:25px;height:30px;font-size:15px}
+ #studio #keyValue{width:38px;font-size:12px}
+ .tracks{gap:3px}
+ .rightPart .lineRange{grid-column:1/3;margin:3px 0;min-width:0;font-size:11px;padding:4px}
+ .rightPart:has(.lineRange){display:grid;grid-template-columns:auto auto;margin:5px 0}
+ .rightPart:has(.lineRange) .tune{grid-column:1/3;padding:3px}
+ #studio .lyricTools{gap:4px}
+ #studio .lyricTools #highFilter{width:82px}
+ #studio .lyricTools #follow{padding:4px 2px}
+ #studio .lyricTools i{min-width:0}
+ #studio .lyricTools #lineLive{min-width:28px;padding-left:4px}
+ #studio .lyricTools #smaller,#studio .lyricTools #larger{padding:4px 2px}
+ .lyricTools h2{font-size:14px}
+ #studio .lyricTools .bare{font-size:12px;padding:4px}
+ #counter{font-size:11px}
+ .graphFooter{font-size:11px}
+ .graph canvas{height:110px}
+}
+@media(max-width:375px){
+ .lyricTools #counter{display:none}
+}
+@media(max-width:940px){
+ body.mixing .controls .volume{display:flex}
+ body.mixing .volume input{width:64px}
+ body.mixing .volume button{padding:5px}
+}

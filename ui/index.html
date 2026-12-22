@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UtaStudio</title><link rel="stylesheet" href="/practice.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/library.css"><link rel="stylesheet" href="/tasks.css"><link rel="stylesheet" href="/studio.css"><script src="/SignalsmithStretch.js" defer></script><script src="/sound.js" defer></script><script src="/melody.js" defer></script><script src="/tasks.js" defer></script><script src="/library.js" defer></script><script src="/practice.js" defer></script><script src="/app.js" defer></script></head>
+<body>
+<header><div class="row bar"><div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" fill="none"><rect x="0" y="0" width="36" height="36" rx="11" fill="#91f2c6"/><path d="M7 19h3l3-8 4 15 4-18 3 14 2-5h3" stroke="#0c2c23" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/></svg>UtaStudio</div>
+<i></i>
+<button id="library" class="bare" data-icon="library">曲库</button>
+<button id="import" class="green" data-icon="plus">导入音乐</button></div></header>
+<main>
+<div id="notice" hidden></div>
+<div id="progress" hidden><div class="row"><strong id="working"></strong><i></i><span id="percent"></span><button id="cancel" class="bare">取消</button></div><progress id="meter" max="100"></progress></div>
+<div id="empty" hidden><h1>听清每一个音</h1><p>导入原曲即可播放，歌词、分轨和音高可随时添加。</p><button class="green" id="first">选择本地音乐</button></div>
+<div id="studio" hidden>
+<div class="row song"><div class="intro"><h1 id="title"></h1></div><i></i>
+<div id="pages" class="switch"><button id="analysisPage">音高分析</button><button id="lyricPage">歌词练习</button></div>
+<button id="export" data-icon="save">导出</button></div>
+<div class="row tracks"><div class="switch" id="mode"><button data-track="mix" data-icon="mix">原曲</button><button data-track="vocals" data-icon="mic">人声</button><button data-track="backing" data-icon="music">伴奏</button><button data-track="mixer" data-icon="mixing" title="分别调节人声与伴奏的音量">混音</button></div>
+<div class="keyPad" role="group" aria-label="升降调">
+<span>升降调</span><button id="lower" aria-label="降一个半音">−</button>
+<button id="keyValue" title="点击恢复原调" aria-label="恢复原调">原调</button><button id="higher" aria-label="升一个半音">＋</button></div>
+<i></i><div class="trackAside"><div class="smallTools"><button id="how">练习设置</button><button id="addText">导入歌词</button></div><div id="stat"></div></div></div>
+<div id="mixDesk" hidden>
+<label>人声<input id="voiceGain" type="range" min="0" max="100" value="20"><output for="voiceGain">20%</output></label>
+<label>伴奏<input id="musicGain" type="range" min="0" max="100" value="100"><output for="musicGain">100%</output></label>
+<button id="mixEven" class="bare" title="人声和伴奏都恢复到 100%">均衡</button>
+<button id="mixGuide" class="bare" title="人声 20%，伴奏 100%">轻声带唱</button>
+</div>
+<section class="panel">
+<div class="row readout"><b id="live">—</b><div id="hz"></div><span id="warn" hidden>待复核</span><i></i><label class="sub" for="zoom">视窗</label><select id="zoom"><option value="4">4 秒</option><option value="8" selected>8 秒</option><option value="16">16 秒</option><option value="30">30 秒</option><option value="0">全曲</option></select></div>
+<div id="grid"><canvas id="pitch" aria-label="人声音高图，点击定位，拖动选择区间"></canvas><div id="head"></div><div id="tip" hidden></div></div>
+<div class="row legends"><span><b></b>人声音高</span><span><b class="amber"></b>需复核</span><i></i><span id="model" class="kicker"></span><i></i>点击定位 · 拖动框选</div>
+<canvas id="wave" aria-label="全曲进度"></canvas>
+<div class="row controls">
+<div class="practiceOnly phraseNav"><button id="prevLine" title="上一句（↑）">上一句</button><button id="nextLine" title="下一句（↓）">下一句</button></div>
+<div class="transport">
+<button id="toStart" class="bare edge" data-icon="back" title="回到开头（Home）" aria-keyshortcuts="Home">开头</button>
+<button class="bare step" id="back" title="后退 3 秒（←）" aria-label="后退 3 秒">−3s</button>
+<button id="play" class="green" title="播放或暂停（空格）"></button>
+<button class="bare step" id="next" title="前进 3 秒（→）" aria-label="前进 3 秒">+3s</button>
+<button id="toEnd" class="bare edge" data-icon="next" title="跳到结尾并暂停（End）" aria-keyshortcuts="End">结尾</button>
+<time id="time"></time>
+</div>
+<i></i><button class="practiceOnly" id="lineRepeat" data-icon="loop">单句循环</button><button id="repeat" data-icon="loop" title="循环所选区域或全曲">循环</button>
+<select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option value=".65">0.65×</option><option value=".75">0.75×</option><option value=".85">0.85×</option><option value="1" selected>1.0×</option><option value="1.25">1.25×</option></select>
+<div class="volume"><button id="mute" class="bare" data-icon="sound" title="静音"></button><input aria-label="音量" type="range" min="0" max="1" step=".01" value=".85" id="vol"></div>
+</div>
+<div class="row ab"><button id="markA" title="设为选段起点">A 起点</button><button id="markB" title="设为选段终点">B 终点</button><span id="range">未选段</span><i></i><button id="replay">回听</button><button id="bookmark">收藏选段</button><button id="clear" class="bare">清除</button></div>
+</section>
+<div class="practiceOnly" id="practicePane">
+<div class="lyricTools row">
+<h2>逐句练习</h2><span id="counter"></span><span id="practiceState"></span><span id="lineLive" hidden></span><i></i>
+<button id="lineAnalysis" hidden>＋ 追加分析</button>
+<select id="highFilter" aria-label="按每句最高音筛选" hidden><option value="0">全部音域</option></select>
+<button id="follow" class="bare">自动跟随</button>
+<button id="smaller" class="bare" title="缩小歌词">A−</button><button id="larger" class="bare" title="放大歌词">A＋</button>
+</div>
+<div id="songLines" tabindex="0" aria-label="逐句歌词"></div><p id="noHigh" hidden>当前调下没有符合条件的句子，请降低筛选音高或选择「全部音域」。</p>
+<div id="noLines" hidden><h2>为这首歌添加歌词</h2><p>选择带假名的日语 PDF、TXT 或 LRC，也可以在本机听写出一份草稿。</p><button class="green" id="emptyLyrics">添加歌词</button></div>
+</div>
+<div id="noPitch" hidden><div><h2>用原曲练习</h2><p>可标记 A、B 反复回听，或添加歌词逐句练习。</p></div><button id="addAnalysis">＋ 追加分析</button></div>
+<div class="row sections"><h2>选段回听</h2><i></i><div class="tabs"><button data-tab="auto" class="on">智能选段</button><button data-tab="saved">收藏</button><button data-tab="notes">音符表</button></div></div>
+<div id="list"></div>
+<p id="help">按 Home 回到开头，End 跳到结尾并暂停。空格播放或暂停，左右方向键前后跳转 3 秒。音高始终跟随人声。橙色表示两种检测结果不一致或信号偏弱，叠唱时可能出现八度误判。</p>
+</div>
+</main>
+<dialog id="modal"><div class="row"><h2 id="dialogTitle"></h2><i></i><button id="close" class="bare" aria-label="关闭" data-icon="close"></button></div><div id="content"></div></dialog>
+<input type="file" id="lyricFile" accept=".pdf,.txt,.lrc" hidden>
+<input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.aac,.opus,.wma,.aiff,.ape" hidden>
+<div id="toast" hidden></div>
+</body></html>

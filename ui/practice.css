@@ -1,0 +1,79 @@
+body .practiceOnly,body.practicing :is(.readout,#grid,.ab,.legends,.sections,#list,#help,#repeat){display:none}
+body.practicing .practiceOnly{display:flex}
+body.practicing #practicePane{display:block}
+body.practicing main{max-width:1190px}
+body.practicing .panel{padding:10px 16px 0}
+body.practicing #wave{height:35px}
+body.practicing .controls{padding:8px 0}
+body.practicing .transport #back,body.practicing .transport #next{display:none}
+body.practicing .phraseNav{gap:4px;align-items:center}
+body.practicing .phraseNav button,body.practicing #lineRepeat{font-size:13px;padding:7px 11px}
+#pages button{padding:6px 15px}
+body.practicing .enabled{color:var(--mint);border-color:#31584a;background:#1e3931}
+.lyricTools{height:58px;padding:0 3px}
+.lyricTools #follow{font-size:13px;padding:5px 11px}
+.lyricTools #larger,.lyricTools #smaller{font:600 15px 'Segoe UI';padding:5px 8px}
+#counter{font:15px Consolas;color:var(--muted)}
+#practiceState{font-size:13px;color:var(--mint)}
+#songLines{--jp:26px;border:1px solid var(--edge);border-radius:14px;overflow:auto;overscroll-behavior:contain;position:relative;scrollbar-color:#485865 transparent;scrollbar-width:thin;height:calc(100dvh - 378px);min-height:310px;background:var(--panel)}
+#songLines:focus-visible{outline:1px solid var(--mint)}
+.phrase{display:grid;align-items:center;grid-template-columns:50px minmax(0,1fr) auto;padding:0 18px;gap:16px;min-height:calc(var(--jp)*3.45);border-bottom:1px solid #303741;transition:background .15s}
+.phrase:last-child{border:none}
+.phrase:hover{background:#20262d}
+.phrase.current{background:#1b322d;box-shadow:inset 3px 0 var(--mint)}
+.phrase.repeating:not(.current){box-shadow:inset 3px 0 #4a836d;background:#1b2827}
+.phrase button.words,.phrase button.seq{background:none;border:0;padding:0;display:block;text-align:left;color:inherit;white-space:normal}
+.phrase button.words{padding:8px 0;overflow-wrap:anywhere;font:500 var(--jp)/2.1 "Yu Gothic Medium","Yu Gothic","Meiryo","MS PGothic",sans-serif;letter-spacing:.02em}
+.phrase .words ruby{ruby-position:over;ruby-align:center;margin:0 .02em}
+.phrase .words rt{font:500 .56em/1.1 "Yu Gothic Medium","Yu Gothic","Meiryo",sans-serif;letter-spacing:0}
+.phrase.current button.words{color:#bdffdf}
+.phrase .seq span{display:grid;place-items:center;border-radius:50%;width:39px;height:39px;font:16px Consolas;color:#adb9c8;background:#292f38}
+.phrase.current .seq span{background:var(--mint);color:#123a2b}
+.rightPart{display:flex;gap:3px;align-items:center;color:#a5b2c4}
+.rightPart .stamp{font:14px Consolas;margin-right:10px;white-space:nowrap}
+.rightPart .stamp.review:before{content:'·';color:var(--gold);font:bold 22px/0 Consolas;vertical-align:-1px;margin-right:2px}
+.rightPart .bare{padding:9px 10px}
+.rightPart .bare svg{height:21px;width:21px}
+.phrase.current .rightPart,.phrase.repeating .cycle{color:var(--mint)}
+.phrase.repeating .cycle{background:#2d5548}
+.rightPart .tune{font-size:12px;letter-spacing:1px}
+#noLines{text-align:center;border-radius:16px;border:1px dashed #536175;padding:48px 12px}
+#noLines p{margin:10px 0 20px}#noLines button{margin:auto}
+.group,.fine{display:flex;gap:10px;justify-content:space-between}
+.group label{min-width:0;flex:1;color:var(--muted);font-size:13px}
+.group select,.fine{width:100%;margin:5px 0 9px}
+.group select,.fine input,#editLine{color:var(--text);background:#11151a;border:1px solid #37424e;padding:8px;border-radius:8px}
+.fine{gap:4px}.fine input{min-width:0;width:100%}.fine button{padding:6px 8px}
+#editLine{width:100%;font:17px/1.5 'Yu Gothic',sans-serif;resize:vertical}
+#content button#attachText{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:801px){body.practicing #studio{position:relative}}
+@media(max-width:940px){body.practicing .controls .volume{display:none}.phrase{gap:6px;padding:0 12px}.rightPart .stamp{display:none}body.practicing .transport .edge{font-size:0;gap:0}.tracks .smallTools button{padding:6px 9px}}
+@media(max-width:760px){
+ body.practicing .controls .transport{width:auto;flex-wrap:nowrap}body.practicing .controls{gap:6px}
+ body.practicing .controls .phraseNav{order:2}
+ #studio .song{flex-wrap:wrap;gap:6px}#studio .song .intro{width:100%}
+ #pages button{padding:5px 10px}#studio .song #export{padding:6px 10px}
+ .phrase{grid-template-columns:34px minmax(0,1fr) auto;padding:0 8px;gap:6px}
+ .phrase .seq span{width:30px;height:30px;font-size:13px}
+ .phrase button.words{font-size:calc(var(--jp)*.8);line-height:2.15}
+ .rightPart{gap:0}.rightPart .bare{padding:6px}.rightPart .bare svg{width:18px}
+ #songLines{height:calc(100dvh - 420px)}
+ body.practicing #time{width:auto;margin:0}
+ .lyricTools #practiceState{display:none}
+}
+@media(max-width:560px){
+ body.practicing .panel{padding:6px 7px 0}
+ .tracks .smallTools button{padding:5px;font-size:12px}
+ body.practicing #lineRepeat svg{display:none}
+ body.practicing .controls .transport{width:100%}
+ body.practicing .controls .phraseNav{order:0}
+ body.practicing .controls .phraseNav button,body.practicing #lineRepeat{padding:6px;font-size:12px}
+ #songLines{height:calc(100dvh - 405px)}
+ .rightPart{display:grid;grid-template-columns:auto auto}
+ .rightPart .tune{grid-column:1/3;font-size:10px}
+ .phrase{grid-template-columns:26px minmax(0,1fr) auto}
+ .phrase .seq span{width:24px;height:24px;font-size:12px}
+ .phrase button.words{font-size:calc(var(--jp)*.73)}
+ .lyricTools{height:48px}.lyricTools #follow{padding:4px;font-size:12px}
+ #counter{font-size:12px}
+}

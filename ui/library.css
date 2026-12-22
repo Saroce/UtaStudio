@@ -1,0 +1,52 @@
+dialog.catalog{width:680px;max-width:95vw;padding:22px 24px 24px;background:#181c22;box-shadow:0 22px 70px #0006}
+.catalog #content{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:6px}
+.catalog #dialogTitle{font-size:21px}
+.catalog #libName{font-size:16px;overflow-wrap:anywhere;margin-top:8px}
+.libHead,.libTools,.libActions,.libModes,.libTools label,.libInfo small{display:flex;align-items:center;gap:10px}
+.libHead,.libActions{justify-content:space-between}
+.libHead{font-size:13px;color:var(--muted);flex-wrap:wrap;gap:5px;margin-top:-3px}
+#libTrash{padding:5px 7px}
+#libTrash svg{width:15px;height:15px}
+.libFeedback,.libLyrics{color:var(--mint)}
+.libFeedback{margin-right:14px}
+.libTools label,.libTools select{border:1px solid #353d47;border-radius:9px;background:#11151b;height:40px}
+.libTools label{flex:1;padding:0 12px;min-width:0}
+.libTools label:focus-within{border-color:#74bc9f}
+.libTools input{width:100%;min-width:0;background:none;border:none;outline:0;font-size:14px}
+.libTools input::placeholder{color:#8995a6}
+.libTools svg{width:18px;height:18px;flex-shrink:0;color:var(--muted)}
+.libTools select{font-size:13px;padding:0 10px}
+#libList{display:grid;gap:10px;max-height:calc(85dvh - 215px);min-height:60px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#485865 transparent;scrollbar-width:thin}
+.libCard{display:flex;align-items:center;gap:8px;border-radius:12px;border:1px solid #303741;background:#1c2128;padding:14px;min-width:0}
+.libCard.selected{border-color:#548e79;background:#1a2b29}
+.libCard .entry{padding:0;display:flex;align-items:center;justify-content:flex-start;gap:12px;border:0;background:none;flex:1;text-align:left}
+.libCard .entry:hover strong{color:var(--mint)}
+.libMark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#2a313b;color:#a6b4c6;flex-shrink:0}
+.libMark svg{width:21px;height:21px}
+.selected .libMark{color:var(--mint);background:#25463c}
+.libInfo{display:grid;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere}
+.libInfo strong{font-weight:600;font-size:15px;line-height:1.45;color:#eef1f6}
+.libInfo small{font-size:12px;color:#a4b0c1;flex-wrap:wrap;gap:5px 12px}
+.libModes{gap:5px}
+.libCard button:not(.entry){padding:5px 10px;font-size:13px;border-radius:7px}
+.libCard .libVersion[aria-pressed=true]{color:var(--mint);background:#234236;border-color:#366351}
+.libCard button.libMore{font-size:12px;letter-spacing:2px;color:#aebccd;padding:8px 6px}
+.catalog button.danger{color:#ffadab}
+.catalog button.danger:hover{background:#492b30;border-color:#704449}
+.catalog .confirmChange{background:#492b30;border-color:#704449}
+.libActions{margin-top:8px}
+.libEmpty{padding:30px 8px;text-align:center}
+@media(max-width:600px){
+ dialog.catalog{padding:16px 13px}
+ .libCard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:11px;padding:12px}
+ .libCard .entry,.libCard>.libInfo{grid-column:1/-1}
+ .libCard .entry{gap:9px}
+ .libCard button:not(.entry){justify-self:start}
+ .libInfo strong{font-size:14px}
+ .libMark{width:31px;height:33px}
+ .libHead{font-size:12px}
+ .libTools{gap:6px}
+ .libTools select{padding:0 5px}
+ .libActions button{padding:7px 10px}
+ .libFeedback{display:block}
+}
