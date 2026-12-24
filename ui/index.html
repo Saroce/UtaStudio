@@ -11,7 +11,7 @@
 <div id="progress" hidden><div class="row"><strong id="working"></strong><i></i><span id="percent"></span><button id="cancel" class="bare">取消</button></div><progress id="meter" max="100"></progress></div>
 <div id="empty" hidden><h1>听清每一个音</h1><p>导入原曲即可播放，歌词、分轨和音高可随时添加。</p><button class="green" id="first">选择本地音乐</button></div>
 <div id="studio" hidden>
-<div class="row song"><div class="intro"><h1 id="title"></h1></div><i></i>
+<div class="row song"><div class="intro row"><button id="songCover" hidden title="查看歌曲封面" aria-label="查看歌曲封面"></button><h1 id="title"></h1></div><i></i>
 <div id="pages" class="switch"><button id="analysisPage">音高分析</button><button id="lyricPage">歌词练习</button></div>
 <button id="export" data-icon="save">导出</button></div>
 <div class="row tracks"><div class="switch" id="mode"><button data-track="mix" data-icon="mix">原曲</button><button data-track="vocals" data-icon="mic">人声</button><button data-track="backing" data-icon="music">伴奏</button><button data-track="mixer" data-icon="mixing" title="分别调节人声与伴奏的音量">混音</button></div>
@@ -41,7 +41,7 @@
 <time id="time"></time>
 </div>
 <i></i><button class="practiceOnly" id="lineRepeat" data-icon="loop">单句循环</button><button id="repeat" data-icon="loop" title="循环所选区域或全曲">循环</button>
-<select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option value=".65">0.65×</option><option value=".75">0.75×</option><option value=".85">0.85×</option><option value="1" selected>1.0×</option><option value="1.25">1.25×</option></select>
+<select id="speed" aria-label="播放速度" aria-keyshortcuts="X C" title="X 减速，C 加速（每次 0.1×，范围 0.2× 至 2.0×）"></select>
 <div class="volume"><button id="mute" class="bare" data-icon="sound" title="静音"></button><input aria-label="音量" type="range" min="0" max="1" step=".01" value=".85" id="vol"></div>
 </div>
 <div class="row ab"><button id="markA" title="设为选段起点">A 起点</button><button id="markB" title="设为选段终点">B 终点</button><span id="range">未选段</span><i></i><button id="replay">回听</button><button id="bookmark">收藏选段</button><button id="clear" class="bare">清除</button></div>
@@ -50,6 +50,7 @@
 <div class="lyricTools row">
 <h2>逐句练习</h2><span id="counter"></span><span id="practiceState"></span><span id="lineLive" hidden></span><i></i>
 <button id="lineAnalysis" hidden>＋ 追加分析</button>
+<label class="rangeToggle" hidden><input type="checkbox" id="showRanges" aria-controls="songLines">逐句音域</label>
 <select id="highFilter" aria-label="按每句最高音筛选" hidden><option value="0">全部音域</option></select>
 <button id="follow" class="bare">自动跟随</button>
 <button id="smaller" class="bare" title="缩小歌词">A−</button><button id="larger" class="bare" title="放大歌词">A＋</button>
@@ -60,7 +61,7 @@
 <div id="noPitch" hidden><div><h2>用原曲练习</h2><p>可标记 A、B 反复回听，或添加歌词逐句练习。</p></div><button id="addAnalysis">＋ 追加分析</button></div>
 <div class="row sections"><h2>选段回听</h2><i></i><div class="tabs"><button data-tab="auto" class="on">智能选段</button><button data-tab="saved">收藏</button><button data-tab="notes">音符表</button></div></div>
 <div id="list"></div>
-<p id="help">按 Home 回到开头，End 跳到结尾并暂停。空格播放或暂停，左右方向键前后跳转 3 秒。音高始终跟随人声。橙色表示两种检测结果不一致或信号偏弱，叠唱时可能出现八度误判。</p>
+<p id="help">按 Home 回到开头，End 跳到结尾并暂停。空格播放或暂停，左右方向键前后跳转 3 秒。X 减速，C 加速，每次 0.1×。音高始终跟随人声。橙色表示两种检测结果不一致或信号偏弱，叠唱时可能出现八度误判。</p>
 </div>
 </main>
 <dialog id="modal"><div class="row"><h2 id="dialogTitle"></h2><i></i><button id="close" class="bare" aria-label="关闭" data-icon="close"></button></div><div id="content"></div></dialog>

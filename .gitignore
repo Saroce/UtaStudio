@@ -1,6 +1,11 @@
-# 本机数据及第三方运行环境
+# 私人练习数据和模型整目录忽略，包括索引、校时、封面与缓存
 /library/
 /models/
+/library-backup*/
+/library.bak*/
+/models-backup*/
+
+# 本机运行环境与构建产物
 /python/
 /runtime/
 /lib/
@@ -25,6 +30,10 @@ __pycache__/
 *.m4a
 *.flac
 *.ogg
+*.opus
+*.aac
+*.wma
+*.cover
 *.audio
 *.lrc
 *.pdf

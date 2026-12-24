@@ -42,7 +42,11 @@ def store_source(src,folder,x,gain,mode,key):
             if mp3:
                 shutil.copyfile(src,tmp)
                 if source_key(tmp)!=key:raise ValueError('原曲校验失败。')
-            else:flac(tmp,(x*scale).T)
+            else:
+                import artwork
+                flac(tmp,(x*scale).T)
+                cover=artwork.extract(src)
+                if cover:catalog.atomic(target.with_suffix('.cover'),cover[1])
             os.replace(tmp,target)
         finally:tmp.unlink(missing_ok=True)
     elif mp3 and source_key(target)!=key:

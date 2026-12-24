@@ -20,10 +20,29 @@ function loadSaved(){try{return JSON.parse(localStorage.getItem('clips-'+d.id)||
 function save(){try{localStorage.setItem('clips-'+d.id,JSON.stringify(saved))}catch{toast('浏览器未允许保存')}}
 function releasePlayers(){
  Practice.reset();Sound.release();
+ $('songCover').hidden=true;$('songCover').replaceChildren();
  const old=Object.values(players);
  players={};audio=null;
  for(const a of old){a.onplay=a.onpause=a.onended=a.onerror=a.ontimeupdate=null;a.pause();a.removeAttribute('src');a.load()}
 }
+function loadCover(host,id,thumbnail=false){
+ const image=new Image();
+ image.alt='';image.decoding='async';
+ if(thumbnail)image.loading='lazy';
+ image.onload=()=>{
+  if(image.parentElement!==host)return;
+  host.replaceChildren(image);host.hidden=false
+ };
+ image.onerror=()=>image.remove();
+ host.append(image);
+ image.src='/music/'+id+'/cover'
+}
+$('songCover').onclick=()=>{
+ modal('歌曲封面','');
+ const image=$('songCover').firstElementChild.cloneNode();
+ image.alt=$('title').textContent+' 封面';image.className='coverPreview';
+ $('content').append(image)
+};
 function emptyStudio(){
  ++loaded;releasePlayers();d=null;region=null;drag=null;loop=false;previous=-1;
  $('studio').hidden=true;$('empty').hidden=false;
@@ -40,6 +59,7 @@ async function openSong(id,practice=null,keepPosition=false){
  releasePlayers();
  d=song;Sound.load();d.other??=[];base=path;players={};track='mix';view=0;region=null;loop=false;drag=null;tab='auto';saved=loadSaved();
  $('title').textContent=d.name.replace(/\.[^.]+$/,'');document.title=$('title').textContent+' · UtaStudio';
+ loadCover($('songCover'),id);
  document.body.classList.toggle('noPitch',!d.hasPitch);
  $('model').textContent=d.hasPitch?d.model+'　 /　 RMVPE + Praat　 /　 '+d.pitchDevice+'　 ·　 '+d.seconds+' s':d.hasStems?d.model+' · 已分离人声与伴奏':'原曲播放';
  $('analysisPage').textContent=d.hasPitch?'音高分析':'原曲播放';
@@ -82,7 +102,16 @@ function updateRangeLabel(){
  $('stat').title='持续至少 0.12 秒且两种算法基本一致的音符范围。短音和八度候选请查看曲线。';
 }
 function playIcon(){$('play').innerHTML=icon(audio.paused?'play':'pause');$('play').ariaLabel=audio.paused?'播放':'暂停';Practice.icons()}
-function settings(){audio.volume=+$('vol').value;audio.playbackRate=+$('speed').value;audio.preservesPitch=true}
+const speed=$('speed');
+for(let i=2;i<=20;i++){
+ const rate=i/10;
+ speed.add(new Option(rate.toFixed(1)+'×',String(rate),i===10,i===10))
+}
+function changeSpeed(step){
+ speed.selectedIndex=clamp(speed.selectedIndex+step,0,speed.options.length-1);
+ settings()
+}
+function settings(){audio.volume=+$('vol').value;audio.playbackRate=+speed.value;audio.preservesPitch=true}
 function chooseTrack(key){
  const t=pos(),run=audio&&!audio.paused;
  if(!players[key])return;
@@ -93,7 +122,7 @@ function chooseTrack(key){
  playIcon();if(run)play()
 }
 all('[data-track]').forEach(b=>b.onclick=()=>chooseTrack(b.dataset.track));
-$('vol').oninput=$('speed').onchange=()=>settings();
+$('vol').oninput=speed.onchange=()=>settings();
 let volume=.85;$('mute').onclick=()=>{if(+$('vol').value){volume=+$('vol').value;$('vol').value=0}else $('vol').value=volume;settings()};
 function play(){if(!audio)return;Sound.resume();Practice.resume();if(loop&&region?.b&&(pos()<region.a||pos()>=region.b))jump(region.a);audio.play().catch(e=>{if(e.name!=='AbortError')toast('浏览器无法播放该音频。')})}
 function toggle(){if(!audio)return;if(Practice.cancelWait())return;if(audio.paused)play();else audio.pause()}
@@ -115,7 +144,15 @@ function seekEdge(end){
 $('toStart').onclick=()=>seekEdge(false);
 $('toEnd').onclick=()=>seekEdge(true);
 $('back').onclick=()=>moveTo(pos()-3);$('next').onclick=()=>moveTo(pos()+3);
-document.addEventListener('keydown',e=>{if(!d||$('modal').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+document.addEventListener('keydown',e=>{
+ if(!d||$('modal').open||e.isComposing||e.target.isContentEditable)return;
+ if((e.code==='KeyX'||e.code==='KeyC')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+  if(e.target!==speed&&e.target.matches('textarea,select,input:not([type=range],[type=checkbox])'))return;
+  e.preventDefault();
+  if(!e.repeat)changeSpeed(e.code==='KeyX'?-1:1);
+  return
+ }
+ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(Practice.active&&['ArrowUp','ArrowDown'].includes(e.key)&&!e.altKey&&!e.ctrlKey){e.preventDefault();Practice.next(e.key==='ArrowUp'?-1:1);return}
  if((e.key==='Home'||e.key==='End')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.target.isContentEditable){
   e.preventDefault();if(!e.repeat)seekEdge(e.key==='End');return

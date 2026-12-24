@@ -1,6 +1,7 @@
 'use strict';
 const Practice=(()=>{
- let doc={rows:[]},items=[],isOn=false,index=-1,focus=null,follow=true,slider=26,gap=0,pre=0,post=0;
+ let doc={rows:[]},items=[],isOn=false,index=-1,focus=null,slider=26,gap=0,pre=0,post=0;
+ let follow='auto',followTimer=null,draggingScroll=false;
  let pending=null,waiting=false,held=false,lastPaint='',response=false;
  const rows=()=>doc.rows, inside=(i)=>i>=0&&i<rows().length;
  const active=()=>isOn&&rows().length;
@@ -9,16 +10,16 @@ const Practice=(()=>{
   clearTimeout(pending);waiting=false;held=false;response=false;focus=null;lastPaint='';
   if(isOn&&audio)sync(pos())
  }
- function reset(){Melody.reset();isOn=false;clear();doc={rows:[]};items=[];index=-1;follow=true}
+ function reset(){Melody.reset();isOn=false;clear();doc={rows:[]};items=[];index=-1;setFollow('auto')}
  function load(data,practice){
-  clear();doc=data;index=-1;follow=true;
-  $('follow').classList.add('enabled');$('follow').textContent='自动跟随';
+  clear();doc=data;index=-1;setFollow('auto');
   render();
   show(practice??(!!rows().length&&localStorage.getItem('uta-page-'+d.id)!=='pitch'));
  }
  function show(on,keepScroll=false){
   if(!d)return;
   isOn=on;clear();
+  if(!on&&follow==='browse')setFollow('auto');
   if(on){if(loop)toggleLoop();region=null;rangeUI()}
   document.body.classList.toggle('practicing',on);
   $('analysisPage').classList.toggle('on',!on);$('lyricPage').classList.toggle('on',on);
@@ -28,14 +29,30 @@ const Practice=(()=>{
   drawWave();playIcon()
  }
  function scrollToLine(smooth=true){
-  if(!active()||!follow||!items[index]||items[index].hidden)return;
+  if(!active()||follow!=='auto'||!items[index]||items[index].hidden)return;
   const area=$('songLines'),el=items[index];
   let mid=el.offsetTop+el.offsetHeight/2;
   area.scrollTo({top:mid-area.clientHeight*.41,behavior:smooth?'smooth':'instant'})
  }
- function setFollow(on){
-  follow=on;$('follow').classList.toggle('enabled',on);$('follow').textContent=on?'自动跟随':'回到当前句';
+ function setFollow(mode){
+  clearTimeout(followTimer);
+  follow=mode;
+  const on=mode==='auto';
+  $('follow').classList.toggle('enabled',on);$('follow').textContent=on?'自动跟随':'回到当前句';
   if(on)scrollToLine()
+ }
+ // Manual scrolling only suspends following. Only the toolbar can turn it off.
+ function scheduleFollow(){
+  if(follow!=='browse')return;
+  clearTimeout(followTimer);
+  if(!draggingScroll&&!audio.paused)followTimer=setTimeout(()=>{
+   if(!audio.paused)setFollow('auto')
+  },2500)
+ }
+ function browse(){
+  if(!active()||follow==='off')return;
+  if(follow==='auto')setFollow('browse');
+  scheduleFollow()
  }
  function find(t){
   let l=0,h=rows().length;
@@ -79,6 +96,7 @@ const Practice=(()=>{
   clearTimeout(pending);waiting=false;sync(pos());return true
  }
  function resume(){
+  if(isOn&&follow==='browse')setFollow('auto');
   if(!focus||!isOn)return;
   cancelWait();
   if(held||pos()>=focus.b-.001||pos()<focus.a-.005){held=false;audio.currentTime=focus.a}
@@ -116,7 +134,7 @@ const Practice=(()=>{
   let i=index+dir;
   while(inside(i)&&items[i].hidden)i+=dir;
   if(!inside(i))return;
-  setFollow(true);
+  setFollow('auto');
   if(focus)segment(i,focus.mode);else continuous(i)
  }
  function continuous(i){clear();jump(rows()[i].a);play()}
@@ -184,7 +202,7 @@ const Practice=(()=>{
    if(b<a){$('untilLine').value=a;return}
    pre=+$('padA').value;post=+$('padB').value;gap=+$('delay').value;
    localStorage.setItem('uta-padding',JSON.stringify([pre,post,gap]));
-   $('modal').close();setFollow(true);segment(a,type,b)
+   $('modal').close();setFollow('auto');segment(a,type,b)
   }
   $('playMany').onclick=()=>start('loop');
   if($('duet'))$('duet').onclick=()=>start('duet');
@@ -199,18 +217,60 @@ const Practice=(()=>{
   if(d.id===id)load(body,true);
   $('modal').close();toast('已保存歌词与时间')
  }
+ function parseTime(text){
+  const value=text.normalize('NFKC').trim();
+  if(/^\d{1,4}(?:\.\d{1,2})?$/.test(value))return Number(value);
+  const m=value.match(/^(\d{1,2}):([0-5]?\d)(?:\.(\d{1,2}))?$/);
+  if(!m)return NaN;
+  return (Number(m[1])*6000+Number(m[2])*100+Number((m[3]||'').padEnd(2,'0')))/100
+ }
  function edit(i){
   audio.pause();cancelWait();const r=rows()[i];
-  const bounds=['startTime','endTime'].map((id,n)=>'<label>'+(n?'结束':'开始')+'（秒）<div class="fine"><button data-bump="'+id+'" data-step="-1">−</button><input id="'+id+'" type="number" min="0" step=".01"><button data-bump="'+id+'" data-step="1">＋</button></div></label>').join('');
-  modal('第 '+number(i)+' 句 · 校准','<textarea id="editLine" lang="ja" rows="3" aria-label="歌词和读音"></textarea><p>可用 [漢字|かんじ] 修改读音。每次调整 0.05 秒。保存后同步到本曲的所有版本。</p><div class="group">'+bounds+'</div><label><input type="checkbox" id="shiftAll"> 将起点的改动应用到整首歌</label><div id="bad" class="gold"></div><div class="row"><button id="previewLine">试听</button><button id="watchPitch">查看音高</button><button id="saveTime" class="green">保存</button></div>');
+  const bounds=['startTime','endTime'].map((id,n)=>{
+   const label=n?'结束':'开始';
+   return '<div><label for="'+id+'">'+label+'</label><div class="fine"><button aria-label="'+label+'时间提前 0.05 秒" data-bump="'+id+'" data-step="-1">−</button><input id="'+id+'" type="text" placeholder="00:00.00" autocomplete="off" spellcheck="false"><button aria-label="'+label+'时间推后 0.05 秒" data-bump="'+id+'" data-step="1">＋</button></div></div>'
+  }).join('');
+  modal('第 '+number(i)+' 句 · 校准','<textarea id="editLine" lang="ja" rows="3" aria-label="歌词和读音"></textarea><p>可用 [漢字|かんじ] 修改读音。时间格式如 02:34.62，每次微调 0.05 秒。保存后同步到本曲的所有版本。</p><div class="group timeFields">'+bounds+'</div><label><input type="checkbox" id="shiftAll"> 将起点的改动应用到整首歌</label><div id="bad" class="gold" role="alert"></div><div class="row"><button id="previewLine">试听</button><button id="watchPitch">查看音高</button><button id="saveTime" class="green">保存</button></div>');
   $('editLine').value=r.parts.map(([w,k])=>k?'['+w+'|'+k+']':w).join('');
-  $('startTime').value=r.a;$('endTime').value=r.b;
-  for(const b of all('[data-bump]'))b.onclick=()=>{
-   const f=$(b.dataset.bump);f.value=clamp(+f.value+.05*(+b.dataset.step),0,d.duration).toFixed(2)
+  const start=$('startTime'),end=$('endTime'),shift=$('shiftAll'),bad=$('bad');
+  start.value=fmt(r.a);end.value=fmt(r.b);
+  let manualEnd=end.value;
+  // Preserve the original milliseconds when the displayed time hasn't changed.
+  const readTime=(field,original)=>field.value===fmt(original)?original:parseTime(field.value);
+  function changed(){
+   bad.textContent='';
+   if(!shift.checked)return;
+   const a=readTime(start,r.a);
+   end.value=Number.isFinite(a)?fmt(r.b+(a-r.a)):''
+  }
+  shift.onchange=()=>{
+   if(shift.checked)manualEnd=end.value;else end.value=manualEnd;
+   end.disabled=shift.checked;
+   for(const button of all('[data-bump="endTime"]'))button.disabled=shift.checked;
+   changed()
   };
+  const invalid='请输入有效时间，例如 02:34.62。';
+  function bump(field,step){
+   const value=parseTime(field.value);
+   if(!Number.isFinite(value)){bad.textContent=invalid;return}
+   field.value=fmt(clamp(value+.05*step,0,d.duration));changed()
+  }
+  for(const button of all('[data-bump]'))button.onclick=()=>bump($(button.dataset.bump),+button.dataset.step);
+  for(const field of [start,end]){
+   field.oninput=changed;
+   field.onblur=()=>{
+    const value=parseTime(field.value);
+    if(Number.isFinite(value))field.value=fmt(value)
+   };
+   field.onkeydown=e=>{
+    if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+    e.preventDefault();bump(field,e.key==='ArrowUp'?1:-1)
+   }
+  }
   function times(){
-   const a=+$('startTime').value,b=$('shiftAll').checked?r.b+a-r.a:+$('endTime').value;
-   if(!(a>=0&&b>a+.05&&b<=d.duration+.005)){ $('bad').textContent='请检查起止时间';return }
+   const a=readTime(start,r.a),b=shift.checked?r.b+(a-r.a):readTime(end,r.b);
+   if(!Number.isFinite(a)||!Number.isFinite(b)){bad.textContent=invalid;return}
+   if(!(a>=0&&b>a+.05&&b<=d.duration+.005)){bad.textContent='请检查起止时间';return}
    return [a,b]
   }
   $('previewLine').onclick=()=>{
@@ -236,7 +296,7 @@ const Practice=(()=>{
     for(const v of edited){v.a=Math.max(0,v.a+a-r.a);v.b=Math.min(d.duration,v.b+a-r.a)}
    }
    edited[i]={a,b,parts,review:false};
-   try{audio.pause();await write(edited);jump(a);setFollow(true)}catch(e){$('bad').textContent=e.message}
+   try{audio.pause();await write(edited);jump(a);setFollow('auto')}catch(e){$('bad').textContent=e.message}
   }
  }
  function exportButton(){
@@ -269,9 +329,17 @@ const Practice=(()=>{
   $('analysisPage').onclick=()=>isOn&&show(false);$('lyricPage').onclick=()=>!isOn&&show(true,true);
   $('prevLine').onclick=()=>next(-1);$('nextLine').onclick=()=>next(1);
   $('lineRepeat').onclick=()=>{if(focus&&focus.mode!=='once')clear();else repeat(index)};
-  $('follow').onclick=()=>setFollow(!follow);
-  for(const ev of ['wheel','touchmove'])$('songLines').addEventListener(ev,()=>setFollow(false),{passive:true});
-  $('songLines').onpointerdown=e=>{if(e.target===$('songLines'))setFollow(false)};
+  $('follow').onclick=()=>setFollow(follow==='auto'?'off':'auto');
+  const area=$('songLines');
+  area.addEventListener('wheel',e=>{if(e.deltaY&&!e.ctrlKey)browse()},{passive:true});
+  area.addEventListener('touchmove',browse,{passive:true});
+  area.addEventListener('scroll',scheduleFollow);
+  area.onpointerdown=e=>{if(e.target===area&&e.pointerType==='mouse'){draggingScroll=true;browse()}};
+  function endScroll(){
+   if(!draggingScroll)return;
+   draggingScroll=false;scheduleFollow()
+  }
+  for(const ev of ['pointerup','pointercancel','blur'])window.addEventListener(ev,endScroll);
   $('how').onclick=settings;$('addText').onclick=$('emptyLyrics').onclick=()=>add();
   function font(delta){
    slider=clamp(slider+delta,18,40);$('songLines').style.setProperty('--jp',slider+'px');
@@ -281,5 +349,5 @@ const Practice=(()=>{
   $('smaller').onclick=()=>font(-2);$('larger').onclick=()=>font(2);
   try{[pre,post,gap]=JSON.parse(localStorage.getItem('uta-padding')||'[0,0,0]')}catch{}
  }
- return {get active(){return !!active()},setup,reset,load,icons,finish,resume,seek,clear,sync,next,submit,add,exportButton,cancelWait}
+ return {get active(){return !!active()},setup,reset,load,icons,finish,resume,seek,clear,sync,next,submit,add,exportButton,cancelWait,scrollToLine}
 })();

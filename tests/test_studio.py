@@ -1,7 +1,9 @@
 """只用临时目录和合成音，不读取个人曲库。"""
+import base64
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import threading
 import unittest
@@ -10,6 +12,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 import soundfile as sf
 
+import artwork
 import catalog
 import demand
 import features
@@ -54,6 +57,38 @@ class StudioTest(unittest.TestCase):
         self.assertTrue(catalog.visible(self.folder))
         self.assertTrue(self.src.exists())
 
+    def test_embedded_cover_and_cleanup(self):
+        # Attach a one-pixel PNG to the existing temporary test recording.
+        png = base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+            '+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+        image = self.root / 'cover.png'
+        image.write_bytes(png)
+        for extension in ('mp3', 'flac'):
+            with self.subTest(extension=extension):
+                tagged = self.root / ('tagged.' + extension)
+                subprocess.run([artwork.get_ffmpeg_exe(), '-nostdin', '-v', 'error',
+                                '-i', str(self.src), '-i', str(image), '-map', '0:a',
+                                '-map', '1:v', '-c:v', 'copy', '-disposition:v',
+                                'attached_pic', str(tagged)], check=True, timeout=15)
+                ids = catalog.keys(hashlib.sha256(tagged.read_bytes()))
+                uid = demand.add(self.lib, tagged, tagged.name, 'original', ids, lambda *_: None)
+                folder = self.lib / uid
+                src = catalog.original(folder, catalog.audio_spec(folder))
+                self.assertEqual(artwork.load(src), ('image/png', png))
+                sidecar = src.with_suffix('.cover')
+                self.assertEqual(sidecar.exists(), extension == 'flac')
+                item = next(row for row in catalog.items(self.lib) if row['id'] == uid)
+                expected = src.stat().st_size + (len(png) if sidecar.exists() else 0)
+                self.assertEqual(item['sharedBytes'], expected)
+                catalog.change(self.lib, dict(action='remove', ids=[uid]))
+                self.assertEqual(artwork.load(src), ('image/png', png))
+                removed = catalog.read(self.lib)[uid]['removed']
+                catalog.change(self.lib, dict(action='purge', ids=[uid], removed=removed))
+                self.assertFalse(src.exists())
+                self.assertFalse(sidecar.exists())
+                self.assertTrue(tagged.is_file())
+
     def test_model_manifest(self):
         self.assertEqual(set(models.FILES), {f for group in model_files.GROUPS.values() for f in group})
         old = model_files.ROOT
@@ -73,6 +108,15 @@ class StudioTest(unittest.TestCase):
             try:
                 with urlopen(server.BASE + '/status', timeout=5) as res:
                     self.assertEqual(json.load(res)['app'], 'UtaStudio')
+                cover_url = server.BASE + '/music/' + self.uid + '/cover'
+                with urlopen(cover_url, timeout=5) as res:
+                    self.assertEqual(res.status, 204)
+                src = catalog.original(self.folder, catalog.audio_spec(self.folder))
+                image = b'\xff\xd8\xff\xe0test'
+                src.with_suffix('.cover').write_bytes(image)
+                with urlopen(cover_url, timeout=5) as res:
+                    self.assertEqual(res.headers.get_content_type(), 'image/jpeg')
+                    self.assertEqual(res.read(), image)
                 url = server.BASE + '/music/' + self.uid + '/mix.wav'
                 with urlopen(Request(url, headers={'Range': 'bytes=0-99'}), timeout=5) as res:
                     self.assertEqual(res.status, 206)

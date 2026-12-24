@@ -3,6 +3,14 @@ const Melody=(()=>{
  let rows=[],items=[],ranges=[],current=()=>-1,detail=null;
  function reset(){rows=[];items=[];ranges=[];current=()=>-1;detail=null}
  function setup(){
+  const toggle=$('showRanges');
+  toggle.checked=localStorage.getItem('uta-show-ranges')==='1';
+  toggle.onchange=()=>{
+   localStorage.setItem('uta-show-ranges',toggle.checked?'1':'0');
+   if(!toggle.checked)collapse();
+   for(const el of items)el.querySelector('.lineRange').hidden=!toggle.checked;
+   Practice.scrollToLine(false)
+  };
   $('highFilter').onchange=filter;
   $('lineAnalysis').onclick=()=>Library.appendAnalysis(d.id)
  }
@@ -19,6 +27,7 @@ const Melody=(()=>{
  function load(lines,nodes,idx){
   reset();rows=lines;items=nodes;current=idx;
   const available=d.hasPitch&&rows.length>0;
+  $('showRanges').parentElement.hidden=!available;
   $('lineLive').hidden=$('highFilter').hidden=!available;
   $('lineAnalysis').hidden=(!rows.length||d.hasPitch&&d.hasStems||d.mode==='solo'&&d.hasPitch);
   $('lineAnalysis').textContent=d.hasStems?'＋ 分析音高':d.hasPitch?'＋ 添加分轨':'＋ 追加分析';
@@ -29,6 +38,7 @@ const Melody=(()=>{
   ranges=rows.map(summarize);
   items.forEach((el,i)=>{
    const btn=document.createElement('button');
+   btn.hidden=!$('showRanges').checked;
    btn.className='lineRange';btn.setAttribute('aria-expanded','false');
    btn.onclick=()=>expand(i);
    el.querySelector('.rightPart').prepend(btn)

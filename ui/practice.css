@@ -44,6 +44,10 @@ body.practicing .enabled{color:var(--mint);border-color:#31584a;background:#1e39
 .group select,.fine{width:100%;margin:5px 0 9px}
 .group select,.fine input,#editLine{color:var(--text);background:#11151a;border:1px solid #37424e;padding:8px;border-radius:8px}
 .fine{gap:4px}.fine input{min-width:0;width:100%}.fine button{padding:6px 8px}
+.timeFields>div{flex:1;min-width:0}
+.timeFields .fine input{text-align:center;font:16px Consolas,monospace;padding:8px 3px}
+.timeFields .fine input:disabled{color:var(--muted)}
+@media(max-width:450px){.timeFields{flex-direction:column;gap:0}}
 #editLine{width:100%;font:17px/1.5 'Yu Gothic',sans-serif;resize:vertical}
 #content button#attachText{white-space:normal;overflow-wrap:anywhere}
 @media(min-width:801px){body.practicing #studio{position:relative}}

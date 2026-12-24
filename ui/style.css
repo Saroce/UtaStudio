@@ -14,6 +14,11 @@ button:disabled{opacity:.38;cursor:default}button svg,a svg{width:18px;height:18
 .green{background:var(--mint);color:#0a3124;border-color:transparent;font-weight:650}.green:hover{background:#acf9d8;color:#061d13}
 [hidden]{display:none!important}
 .song{margin:16px 0 12px}.song h1{font-size:21px}.intro{min-width:0}.kicker{font:12px/1.5 'Segoe UI',sans-serif;color:var(--muted);letter-spacing:.5px}
+#songCover{flex:none;width:46px;height:46px;padding:0;overflow:hidden;cursor:zoom-in}
+#songCover:hover{border-color:var(--mint)}
+#songCover img,.libMark img{width:100%;height:100%;object-fit:cover;display:block}
+.coverPreview{width:100%;min-width:0;max-height:calc(85dvh - 110px);object-fit:contain;border-radius:9px}
+@media(max-width:600px){#songCover{width:38px;height:38px}}
 h1,h2,p{margin:0}h1{font-size:25px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.6}h2{font-size:18px;font-weight:600}
 .switch{border:1px solid var(--edge);border-radius:11px;background:#171a20;padding:4px;gap:2px}
 .switch button{padding:6px 20px;color:#bdc5d2;border-radius:7px}.switch button.on,#repeat.on,.choice.on{color:var(--mint);background:#203d35;border-color:#305548}

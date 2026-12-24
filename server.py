@@ -176,12 +176,21 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/','/app.js','/style.css','/practice.js','/practice.css','/library.js','/library.css','/tasks.css','/tasks.js','/sound.js','/melody.js','/studio.css','/SignalsmithStretch.js'):
             f=ROOT/'ui'/('index.html' if path=='/' else path[1:])
         else:
-            m=re.fullmatch(r'/music/([a-f0-9]{24})/(data\.json|(?:mix|vocals|backing|mixer)\.wav|(?:vocals|backing)\.flac|(?:pitch|notes)\.csv)',path)
+            m=re.fullmatch(r'/music/([a-f0-9]{24})/(cover|data\.json|(?:mix|vocals|backing|mixer)\.wav|(?:vocals|backing)\.flac|(?:pitch|notes)\.csv)',path)
             if not m:return self.send_error(404)
             if not catalog.visible(LIB/m[1]):return self.send_error(404)
             folder=LIB/m[1]
             f=folder/m[2]
             spec=catalog.audio_spec(folder)
+            if f.name=='cover':
+                import artwork
+                cover=artwork.load(catalog.original(folder,spec)) if spec else None
+                if not cover:return self.headers_out(204,'application/octet-stream',0)
+                mime,data=cover
+                self.headers_out(200,mime,len(data))
+                try:self.wfile.write(data)
+                except (BrokenPipeError,ConnectionError):pass
+                return
             if f.name=='data.json':
                 from features import flags
                 d=json.loads(f.read_text('utf8'))

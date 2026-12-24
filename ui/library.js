@@ -89,6 +89,7 @@ const Library=(()=>{
    const card=elem('article','libCard'+(current?' selected':''));
    const b=button('entry',null,()=>choose(item,versions),'打开'+title(item)+' · '+labels[item.mode]+'版');
    const mark=elem('span','libMark');mark.innerHTML=icon(current?'mix':'music');
+   loadCover(mark,item.id,true);
    const info=elem('span','libInfo');
    const meta=elem('small','',fmt(item.duration,false)+'　·　'+bytes(sum(versions)));
    if(item.hasLyrics)meta.append(elem('span','libLyrics','♪ '+item.lyrics.lines+' 句'));

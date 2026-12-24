@@ -94,6 +94,9 @@ def items(lib,include_removed=False):
             spec=audio_spec(file.parent)
             src=original(file.parent,spec) if spec else None
             shared=src.stat().st_size if src and src.is_file() else 0
+            if shared and src.suffix=='.flac':
+                cover=src.with_suffix('.cover')
+                if not cover.is_symlink() and cover.is_file():shared+=cover.stat().st_size
             rows.append(dict(row,songId=key,removed=removed,bytes=size,**flags(file.parent),
                              sharedBytes=shared,sourceFile=src.name if src else ''))
         except (OSError,KeyError,ValueError):continue
@@ -130,7 +133,9 @@ def purge(lib,folder,meta):
     for f in sorted(files,key=lambda p:(p.name=='info.json',p.suffix!='.wav')):
         f.unlink()
     folder.rmdir()
-    if src:src.unlink(missing_ok=True)
+    if src:
+        src.unlink(missing_ok=True)
+        if src.suffix=='.flac':src.with_suffix('.cover').unlink(missing_ok=True)
 
 def change(lib,body):
     action=body.get('action')
