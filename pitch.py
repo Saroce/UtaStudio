@@ -13,23 +13,25 @@ def midi(f):
     return 69+12*np.log2(np.maximum(f,1)/440)
 def track(voc,progress):
     x=signal.resample_poly(voc.mean(axis=0),160,441)
+    return track_16k(x,progress,Model('rmvpe.onnx'))
+
+def track_16k(x,progress,net=None):
+    """Mono 16 kHz input. Microphone recordings can use Praat alone."""
     x=signal.sosfilt(signal.butter(3,45,fs=16000,btype='highpass',output='sos'),x).astype('f')
     peak=np.max(abs(x))
     x/=max(peak,0.03)
     length=(len(x)+159)//160
-    net=Model('rmvpe.onnx')
-    nn=np.zeros(length)
-    # Run with one second of context on each edge and a fixed GPU input size.
-    buf=np.pad(x,(16000,160000))
-    for i in range(0,length,800):
-        progress(77+11*i/length,net.device+' · RMVPE 跟踪歌声音高')
-        f=net(buf[None,i*160:i*160+160000],threshold=np.array(.055,'f'))[0]
-        k=min(800,length-i)
-        nn[i:i+k]=f[100:100+k]
-    freq=midi(nn)
+    if net is not None:
+        nn=np.zeros(length)
+        # Run with one second of context on each edge and a fixed GPU input size.
+        buf=np.pad(x,(16000,160000))
+        for i in range(0,length,800):
+            progress(77+11*i/length,net.device+' · RMVPE 跟踪歌声音高')
+            f=net(buf[None,i*160:i*160+160000],threshold=np.array(.055,'f'))[0]
+            k=min(800,length-i)
+            nn[i:i+k]=f[100:100+k]
     amp=np.lib.stride_tricks.sliding_window_view(np.pad(x,320),640)[::160][:length]
     db=10*np.log10(np.mean(amp**2,axis=1)+1e-12)
-    voiced=(db>max(-52,np.percentile(db,93)-32))&(nn>=44)&(nn<2100)
     alt=np.zeros(length)
     strength=np.zeros(length)
     for i in range(0,length,2000):
@@ -41,6 +43,10 @@ def track(voc,progress):
         ids=np.clip(np.rint(np.arange(i,sl.stop)-start-p.x1*100).astype(int),0,p.n_frames-1)
         alt[sl]=p.selected_array['frequency'][ids]
         strength[sl]=p.selected_array['strength'][ids]
+    if net is None:
+        nn=alt
+    freq=midi(nn)
+    voiced=(db>max(-52,np.percentile(db,93)-32))&(nn>=44)&(nn<2100)
     # Preserve the neural tracker in harmonies. A disagreement lowers confidence.
     diff=abs(midi(alt)-freq)
     uncertain=(diff>.7)|(strength<.6)|(db<np.percentile(db,93)-24)
@@ -52,7 +58,7 @@ def track(voc,progress):
     curve=ndimage.median_filter(raw,5)
     for l,r in runs(curve>0):
         if curve[l]>0 and r-l<5:curve[l:r]=0
-    return curve,uncertain&(curve>0),alt,net.device
+    return curve,uncertain&(curve>0),alt,net.device if net is not None else 'Praat'
 
 def segments(curve,flag,alt,folder,other=None):
     if other is None:other=np.zeros_like(curve)

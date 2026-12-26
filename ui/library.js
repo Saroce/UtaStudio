@@ -11,6 +11,8 @@ const Library=(()=>{
  const title=item=>item.name.replace(/\.[^.]+$/,'');
  const shortDate=n=>new Date(n).toLocaleDateString('zh-CN');
  const normal=s=>s.normalize('NFKC').toLowerCase().trim();
+ const hasIssues=v=>Object.keys(v.issues||{}).length>0;
+ const missingAudio=v=>v.issues?.source||v.issues?.mapping;
  let allRows=[],groups=[],trash=false,query='',sort='new',mutating=false;
  function group(rows){
   const map=new Map();
@@ -59,6 +61,8 @@ const Library=(()=>{
    '<div class="libTools"><label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="libSearch" placeholder="搜索歌名或歌手" aria-label="搜索歌名或歌手"></label><select id="libSort" aria-label="曲库排序"><option value="new">最近添加</option><option value="title">歌曲名称</option><option value="size">占用空间</option></select></div>')+
    '<div id="libList"></div>');
   $('libStats').textContent=trash?removed.length+' 个版本　·　'+(removed.length?bytes(trashSize(removed)):'0 MB'):groups.length+' 首歌　·　'+groups.filter(g=>g[0].hasLyrics).length+' 首有歌词　·　'+bytesTotal(active);
+  const broken=groups.filter(g=>g.some(hasIssues)).length;
+  if(!trash&&broken)$('libStats').append(elem('span','libWarning',' · '+broken+' 首待修复'));
   const bin=$('libTrash');
   bin.innerHTML=trash?'← 返回曲库':'<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>最近删除'+(removed.length?' ('+removed.length+')':'');
   bin.onclick=()=>{trash=!trash;list()};
@@ -95,22 +99,24 @@ const Library=(()=>{
    if(item.hasLyrics)meta.append(elem('span','libLyrics','♪ '+item.lyrics.lines+' 句'));
    if(versions.some(x=>x.hasStems))meta.append(elem('span','','分轨'));
    if(versions.some(x=>x.hasPitch))meta.append(elem('span','','音高'));
+   if(versions.some(hasIssues))meta.append(elem('span','libWarning','待修复'));
    info.append(elem('strong','',title(item)),meta);b.append(mark,info);
    const controls=elem('div','libModes');
    const results=versions.filter(v=>v.hasPitch||v.hasStems);
-   if(!results.length)controls.append(button('libVersion','＋ 追加分析',()=>Tasks.options({versions})));
+   if(!results.length&&!versions.some(hasIssues))controls.append(button('libVersion','＋ 追加分析',()=>Tasks.options({versions})));
    for(const v of results){
     const choice=button('libVersion',labels[v.mode],()=>choose(v,versions),labels[v.mode]+'版 · '+v.model);
     choice.dataset.version=v.mode;
     choice.setAttribute('aria-pressed',String(v===current));
     controls.append(choice)
    }
-   const more=button('bare libMore','管理',()=>manage(versions),'管理 '+title(item));
+   const more=button('bare libMore',versions.some(hasIssues)?'管理与修复':'管理',()=>manage(versions),'管理 '+title(item));
    card.append(b,controls,more);list.append(card)
   }
   if(!match.length)list.append(elem('p','libEmpty',groups.length?'没有匹配的歌曲，试试其他关键词。':'曲库为空，可导入音乐或从最近删除中恢复。'))
  }
  async function choose(item,versions){
+  if(missingAudio(item))return manage(versions);
   $('modal').close();
   if(d?.id===item.id)return;
   const same=versions.some(v=>v.id===d?.id);
@@ -124,14 +130,35 @@ const Library=(()=>{
    await refresh();
    const versions=groups.find(g=>g.some(r=>r.id===id));
    if(!versions)throw Error('曲库已变化，请重新打开曲库');
+   if(versions.some(missingAudio))return manage(versions);
    Tasks.options({versions,preferred:versions.find(r=>r.id===id&&r.hasStems)?.mode})
   }catch(e){notice(e.message)}
+ }
+ async function restoreFile(version,file){
+  if(!file)return;
+  if(busy||mutating)return failure(Error('请等待当前任务完成。'));
+  if(!file.size||file.size>1024**3)return failure(Error('音乐文件为空或超过 1 GB。'));
+  const host=$('content');
+  host.inert=true;busy=true;lastId='';clearTimeout(pollTimer);
+  $('working').textContent='正在读取文件';$('cancel').disabled=true;
+  $('progress').hidden=false;$('meter').value=0;$('percent').textContent='';
+  try{
+   const query=new URLSearchParams({mode:'original',pitch:'0',repair:version.id,name:file.name});
+   const res=await fetch('/analyze?'+query,{method:'POST',headers:{'X-VocalScope':'1'},body:file});
+   if(!res.ok)throw Error((await res.json()).message||'校验原文件失败。');
+   $('modal').close();notice();$('cancel').disabled=false;
+   await statusCheck(true)
+  }catch(e){busy=false;$('progress').hidden=true;failure(e)}
+  finally{
+   host.inert=false;$('cancel').disabled=false;
+   clearTimeout(pollTimer);pollTimer=setTimeout(poll,700)
+  }
  }
  function manage(versions){
   const r=versions.find(v=>v.id===d?.id)||versions[0];
   shell('管理歌曲','<strong id="libName"></strong><p id="libHint"></p><div id="libList" class="featureList"></div><div class="libActions"></div>');
   $('libName').textContent=title(r);
-  $('libHint').textContent='原曲 '+(r.sourceFile?.split('.').pop().toUpperCase()||'')+' · '+bytes(shared(versions))+'　 /　总计 '+bytes(sum(versions))+'　·　'+fmt(r.duration,false);
+  $('libHint').textContent='原曲 '+(r.sourceFile?.split('.').pop().toUpperCase()||'')+' · '+(missingAudio(r)?'待检查':bytes(shared(versions)))+'　 /　总计 '+bytes(sum(versions))+'　·　'+fmt(r.duration,false);
   const host=$('libList');
   function row(label,details,actions){
    const box=elem('div','libCard featureRow'),body=elem('div','libInfo');
@@ -145,12 +172,24 @@ const Library=(()=>{
    if(!r.hasLyrics)Practice.add()
   }
   const remove=(v,part)=>button('bare danger','清理',()=>confirmClear(v,part,versions),'清理'+({lyrics:'歌词',pitch:'音高',stems:'分轨'}[part]));
+  const blocked=versions.some(missingAudio);
+  const suspect=versions.find(v=>v.issues?.mapping);
+  const restore=versions.find(v=>v.issues?.source||v.issues?.wave||v.issues?.solo);
+  if(suspect)row('原曲检查',suspect.issues.mapping,[]);
+  else if(restore){
+   const picker=elem('input');picker.type='file';picker.hidden=true;picker.accept=$('file').accept;
+   picker.onchange=()=>restoreFile(restore,picker.files[0]);
+   const hint=restore.issues.source||restore.issues.wave||restore.issues.solo;
+   row('修复曲库文件',hint+' 仅接受内容一致的原文件，保留歌词、校时和其他分析。',[
+    button('','选择原文件修复',()=>{picker.value='';picker.click()}),picker
+   ])
+  }
   const line=r.lyrics;
   row('歌词练习',line?(methodName[line.method]||'已对齐')+' · '+line.lines+' 句 · 全曲共享':'可选高精度对齐、快速对齐或 LRC',
-   [button('',line?'开始练习':'添加歌词',practice),...(line?[remove(r,'lyrics')]:[])]);
-  const ready=versions.filter(v=>v.hasPitch||v.hasStems);
+   blocked?[]:[button('',line?'开始练习':'添加歌词',practice),...(line?[remove(r,'lyrics')]:[])]);
+  const ready=versions.filter(v=>v.hasPitch||v.hasStems||v.issues?.pitch||v.issues?.stems);
   for(const v of ready){
-   const btns=[button('','打开',()=>choose(v,versions))];
+   const btns=blocked?[]:[button('','打开',()=>choose(v,versions))];
    if(versions.length>1)btns.push(button('bare danger','移除版本',()=>confirmChange('remove',[v],()=>manage(versions))));
    const groupBox=elem('div','resultBlock');
    const top=elem('div','resultTop'),body=elem('div','libInfo');
@@ -159,17 +198,20 @@ const Library=(()=>{
    for(const [label,key,part] of [['人声与伴奏','hasStems','stems'],['音高分析','hasPitch','pitch']]){
     if(v.mode==='solo'&&part==='stems')continue;
     const sub=elem('div','resultLine');
-    sub.append(elem('span','',label),elem('small',v[key]?'libLyrics':'muted',v[key]?'已完成':'未保存'));
-    sub.append(v[key]?remove(v,part):button('bare','追加',()=>Tasks.options({versions,preferred:v.mode})));
+    const issue=v.issues?.[part];
+    const status=elem('small',issue?'libWarning':v[key]?'libLyrics':'muted',issue?'不完整':v[key]?'已完成':'未保存');
+    if(issue)status.title=issue;
+    sub.append(elem('span','',label),status);
+    if(!blocked)sub.append(v[key]?remove(v,part):button('bare',issue?'重新分析':'追加',()=>Tasks.options({versions,preferred:v.mode})));
     groupBox.append(sub)
    }
    host.append(groupBox)
   }
-  if(!ready.length)row('人声分离与音高分析','未保存分轨或音高，可使用曲库原曲追加。',[]);
+  if(!ready.length&&!blocked)row('人声分离与音高分析','未保存分轨或音高，可使用曲库原曲追加。',[]);
   const actions=elem('div','featureButtons');
   actions.append(button('green','＋ 追加分析',()=>Tasks.options({versions})));
   if(ready.length&&r.hasLyrics)actions.append(button('','仅保留歌词练习',()=>confirmClear(r,'practice',versions)));
-  host.append(actions);
+  if(!blocked)host.append(actions);
   document.querySelector('.libActions').append(button('bare','← 返回曲库',list),button('danger','移除整首歌',()=>confirmChange('remove',versions,()=>manage(versions))))
  }
  function confirmClear(r,part,versions){

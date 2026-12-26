@@ -59,11 +59,17 @@ def align_ctc(lp,db,seqs,phones=False):
         k=end
     return r
 
-def match(folder,lines,progress):
+def match(folder,lines,progress,*,with_events=False):
     lp,db=infer(folder,progress)
     ph,_=infer(folder,progress,'phones')
     progress(77,'匹配日语假名')
     a=align_ctc(lp,db,pronunciations(lines,False))
     progress(84,'核对每句起止音素')
+    if with_events:
+        # Keep the unforced peaks as evidence of repeated sounds that are
+        # sung more often than the printed lyric represents them.
+        events=ph.argmax(1)
+        events[1:]=np.where(events[1:]==events[:-1],0,events[1:])
     b=align_ctc(ph,db,pronunciations(lines,True),True)
+    if with_events:return a,b,db,events
     return a,b,db

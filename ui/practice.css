@@ -17,18 +17,24 @@ body.practicing .enabled{color:var(--mint);border-color:#31584a;background:#1e39
 #practiceState{font-size:13px;color:var(--mint)}
 #songLines{--jp:26px;border:1px solid var(--edge);border-radius:14px;overflow:auto;overscroll-behavior:contain;position:relative;scrollbar-color:#485865 transparent;scrollbar-width:thin;height:calc(100dvh - 378px);min-height:310px;background:var(--panel)}
 #songLines:focus-visible{outline:1px solid var(--mint)}
-.phrase{display:grid;align-items:center;grid-template-columns:50px minmax(0,1fr) auto;padding:0 18px;gap:16px;min-height:calc(var(--jp)*3.45);border-bottom:1px solid #303741;transition:background .15s}
+.phrase{display:grid;align-items:center;grid-template-columns:50px minmax(0,1fr) auto;padding:0 18px;gap:16px;min-height:calc(var(--jp)*3.45);border-bottom:1px solid #303741}
 .phrase:last-child{border:none}
 .phrase:hover{background:#20262d}
-.phrase.current{background:#1b322d;box-shadow:inset 3px 0 var(--mint)}
+.phrase[aria-current]:not(.current) .seq span{box-shadow:inset 0 0 0 1px #718194}
+.phrase.current{box-shadow:inset 3px 0 var(--mint)}
+.phrase.sounding{background:#1b322d}
 .phrase.repeating:not(.current){box-shadow:inset 3px 0 #4a836d;background:#1b2827}
-.phrase button.words,.phrase button.seq{background:none;border:0;padding:0;display:block;text-align:left;color:inherit;white-space:normal}
+.phrase button.words,.phrase button.seq{background:none;border:0;padding:0;display:block;text-align:left;color:inherit;white-space:normal;transition:none}
 .phrase button.words{padding:8px 0;overflow-wrap:anywhere;font:500 var(--jp)/2.1 "Yu Gothic Medium","Yu Gothic","Meiryo","MS PGothic",sans-serif;letter-spacing:.02em}
 .phrase .words ruby{ruby-position:over;ruby-align:center;margin:0 .02em}
 .phrase .words rt{font:500 .56em/1.1 "Yu Gothic Medium","Yu Gothic","Meiryo",sans-serif;letter-spacing:0}
 .phrase.current button.words{color:#bdffdf}
+.phrase .translation{display:none;color:var(--muted);font:400 .62em/1.5 "Microsoft YaHei",sans-serif;white-space:pre-line;padding:0 0 5px}
+.translated .phrase .translation{display:block}
+.translated .phrase.current .translation{color:#92cbb2}
 .phrase .seq span{display:grid;place-items:center;border-radius:50%;width:39px;height:39px;font:16px Consolas;color:#adb9c8;background:#292f38}
-.phrase.current .seq span{background:var(--mint);color:#123a2b}
+.phrase.current .seq span{box-shadow:inset 0 0 0 1px var(--mint);color:var(--mint)}
+.phrase.sounding .seq span{background:var(--mint);color:#123a2b}
 .rightPart{display:flex;gap:3px;align-items:center;color:#a5b2c4}
 .rightPart .stamp{font:14px Consolas;margin-right:10px;white-space:nowrap}
 .rightPart .stamp.review:before{content:'·';color:var(--gold);font:bold 22px/0 Consolas;vertical-align:-1px;margin-right:2px}
@@ -51,7 +57,11 @@ body.practicing .enabled{color:var(--mint);border-color:#31584a;background:#1e39
 #editLine{width:100%;font:17px/1.5 'Yu Gothic',sans-serif;resize:vertical}
 #content button#attachText{white-space:normal;overflow-wrap:anywhere}
 @media(min-width:801px){body.practicing #studio{position:relative}}
-@media(max-width:940px){body.practicing .controls .volume{display:none}.phrase{gap:6px;padding:0 12px}.rightPart .stamp{display:none}body.practicing .transport .edge{font-size:0;gap:0}.tracks .smallTools button{padding:6px 9px}}
+@media(max-width:940px){
+ body.practicing .controls .volume{display:none}.phrase{gap:6px;padding:0 12px}
+ .rightPart .stamp{display:none}.rightPart .stamp.review~.tune{color:var(--gold)}
+ body.practicing .transport .edge{font-size:0;gap:0}.tracks .smallTools button{padding:6px 9px}
+}
 @media(max-width:760px){
  body.practicing .controls .transport{width:auto;flex-wrap:nowrap}body.practicing .controls{gap:6px}
  body.practicing .controls .phraseNav{order:2}
@@ -80,4 +90,45 @@ body.practicing .enabled{color:var(--mint);border-color:#31584a;background:#1e39
  .phrase button.words{font-size:calc(var(--jp)*.73)}
  .lyricTools{height:48px}.lyricTools #follow{padding:4px;font-size:12px}
  #counter{font-size:12px}
+}
+#songLines .phrase .recordLine{color:#a2c5f7}
+@media(max-width:600px){
+ #studio .rightPart .tune,#studio .rightPart:has(.lineRange:not([hidden])) .tune{grid-column:auto}
+}
+body.practicing .lyricTools:has(.rangeToggle:not([hidden])){height:auto;min-height:54px;flex-wrap:wrap;row-gap:4px;padding:7px 0}
+.lyricTools .followButtons{display:flex;gap:inherit;align-items:center;margin-left:auto}
+dialog.timing{width:650px;max-width:95vw;max-height:94dvh;scrollbar-width:thin}
+.timing #content{grid-template-columns:minmax(0,1fr);gap:9px}
+.timing label,.timing #timingRange,.timing #waveSource{font-size:13px;color:var(--muted)}
+.timing input[type=checkbox]{accent-color:var(--mint);vertical-align:middle;margin:0 4px 2px 0}
+.timing #content button{padding:6px 10px;font-size:13px}
+.timing .row{gap:7px}
+.timing .timingModes,.timing .timingActions,.timing .timingHistory{gap:8px;flex-wrap:wrap}
+.timing .timingModes{gap:8px 20px}
+.timing #content .stampTime,.timing #content #useEstimate{padding:2px 6px;color:var(--mint);font-size:12px;display:inline-flex}
+.timing #content .stampTime{float:right}
+.timing #content .fine{margin-bottom:0}
+.timing #content .fine button{padding:6px}
+.timing #translation{flex:1;min-width:0;resize:vertical;font:inherit;background:#11151a;border:1px solid #37424e;color:var(--text);border-radius:8px;padding:7px}
+.timing #restorePanel{background:#30291e;border-radius:10px;padding:10px}
+.timing #restorePanel button{margin-top:4px}
+.timing #bad:empty{display:none}
+.waveTiming{padding:7px 10px;background:#11161c;border:1px solid #33414b;border-radius:10px}
+.waveTiming #waveSource{font-weight:500;color:var(--mint)}
+.waveTiming #timingClock{font:15px Consolas,monospace}
+.timing #content #listenCursor{font-size:12px;padding:3px 7px}
+.timingChart{position:relative;background:#171d23;margin:6px 0;overflow:hidden;border-radius:5px}
+.timingChart canvas{height:76px;cursor:crosshair}
+.timingChart i{pointer-events:none;position:absolute;top:0;bottom:0;width:1.5px;background:#fff;box-shadow:0 0 4px #fff8}
+@media(max-width:600px){
+ dialog.timing{padding:14px}
+ .timing .group.timeFields{flex-wrap:wrap;flex-direction:row;gap:4px 9px}
+ .timing .group.timeFields>div{flex-basis:140px}
+ .timing .group.timeFields>div:last-child{max-width:240px}
+ .timing #content button{font-size:12px;padding:5px 6px}
+ .timing #content .stampTime{font-size:11px}
+ .timing .timingHistory,.timing .timingActions{gap:4px}
+ .timing #timingRange{display:none}
+ .timingChart canvas{height:64px}
+ .timing .timeFields .fine input{font-size:14px}
 }

@@ -106,5 +106,5 @@ const Sound=(()=>{
   $('voiceGain').oninput=$('musicGain').oninput=()=>mix();
   $('mixEven').onclick=()=>mix(100,100);$('mixGuide').onclick=()=>mix(20,100)
  }
- return {get key(){return key},setup,load,route,release,resume,reference}
+ return {get key(){return key},get target(){return target},setup,load,route,release,resume,reference,shift,mix,context}
 })();

@@ -1,67 +1,67 @@
-from rubytext import pdf_lines,auto,norm
-import re,os,json,time,math,tempfile
+from rubytext import pdf_lines,auto
+import re,json,time,math
 import numpy as np
-from pathlib import Path
 
 def timed_lines(source,duration):
-    rows=[]
+    """Collect lines at the same millisecond in file order, including blank cues."""
+    cues={}
     offset=re.search(r'\[offset:([+-]?\d+)\]',source,re.I)
+    offset=int(offset[1]) if offset else 0
     for line in source.splitlines():
         text=re.sub(r'\[[^\]]*\]|<\d+:\d+[^>]*>','',line).strip()
-        if not text:continue
         for m,s in re.findall(r'\[(\d+):(\d+(?:[.:]\d+)?)\]',line):
-            sec=int(m)*60+float(s.replace(':','.'))+(int(offset[1])/1000 if offset else 0)
-            if sec<duration:rows.append((max(sec,0),text))
-    return [(a,auto(t)) for a,t in sorted(rows)]
+            ms=max(0,int(m)*60000+round(float(s.replace(':','.'))*1000)+offset)
+            if ms>=duration*1000:continue
+            group=cues.setdefault(ms,{})
+            if text:group[text]=None
+    rows=[]
+    for ms,group in sorted(cues.items()):
+        a=ms/1000
+        if rows and rows[-1]['b']==duration:
+            # Ignore a redundant blank marker immediately after the onset.
+            if group or ms-round(rows[-1]['a']*1000)>=50:rows[-1]['b']=a
+        if not group:continue
+        main,*translations=group
+        row=dict(a=a,b=duration,parts=auto(main),review=False)
+        if translations:row['translation']='\n'.join(translations)
+        rows.append(row)
+    return rows
 
-def segment_from_audio(folder,lines,progress,duration):
+def timing_wave(folder,a,b):
+    """Read a local waveform envelope without decoding or caching the whole song."""
+    import audio_store
+    import soundfile as sf
+    if not (0<=a<b<=1201 and b-a<=120):raise ValueError('波形时间范围无效。')
+    path=audio_store.path_for(folder,'vocals')
+    source='vocals'
+    if not path.is_file():
+        path=audio_store.path_for(folder,'mix')
+        source='mix'
+    with sf.SoundFile(path) as reader:
+        sr=reader.samplerate
+        first=round(a*sr)
+        end=min(reader.frames,round(b*sr))
+        if first>=end:raise ValueError('未找到该段音频。')
+        reader.seek(first)
+        stride=math.ceil((end-first)/1600)
+        peaks=[]
+        while reader.tell()<end:
+            block=reader.read(min(stride*64,end-reader.tell()),dtype='float32',always_2d=True)
+            if not len(block):raise ValueError('音频不完整。')
+            values=np.abs(block).max(axis=1)
+            peaks.extend(np.maximum.reduceat(values,np.arange(0,len(values),stride)))
+        wave=np.asarray(peaks)
+        wave=(wave/max(1e-6,wave.max())*100).round().astype(int).tolist()
+        return dict(a=first/sr,b=(first+len(wave)*stride)/sr,source=source,wave=wave)
+
+def segment_from_audio(folder,lines,progress,duration,*,mixed=False):
     from model_files import require
     require('align')
     from align import match
-    a,b,db=match(folder,lines,progress)
-    starts=[];ends=[];flags=[]
-    for (kan,kq),(ph,pq) in zip(a,b):
-        best=ph if len(ph) and pq>=kq-.06 else kan
-        if not len(best):best=ph
-        if not len(best):
-            starts.append(np.nan);ends.append(np.nan);flags.append(True);continue
-        conflict=bool(len(ph) and len(kan) and (abs(ph[0]-kan[0])>18 or abs(ph[-1]-kan[-1])>22))
-        flags.append(conflict or max(pq,kq)<.66)
-        starts.append(int(best[0]));ends.append(int(best[-1]))
-    valid=np.flatnonzero(np.isfinite(starts))
-    if not len(valid):raise ValueError('未匹配到日语歌词。')
-    for i in range(len(lines)):
-        if np.isfinite(starts[i]):continue
-        before=valid[valid<i];after=valid[valid>i]
-        k=int(before[-1]) if len(before) else -1
-        j=int(after[0]) if len(after) else len(lines)
-        l=ends[k]+5 if k>=0 else 0
-        r=starts[j]-3 if j<len(lines) else len(db)
-        starts[i]=int(l+(i-k-1)*(r-l)/(j-k-1));ends[i]=int(l+(i-k-.1)*(r-l)/(j-k-1))
-    onset=[]
-    for i,t in enumerate(starts):
-        # CTC peaks usually fall several frames after a consonant.
-        l=max(0,t-8);r=min(len(db),t+2)
-        quiet=np.flatnonzero(db[l:r]<-23)
-        s=min(t-2,l+int(quiet[-1])) if len(quiet) else t-4
-        if i and s<=onset[-1]+4:
-            flags[i]=True;s=onset[-1]+6
-        onset.append(max(0,s))
-    result=[]
-    for i,parts in enumerate(lines):
-        st=onset[i];nxt=onset[i+1] if i+1<len(lines) else len(db)
-        tail=min(nxt,max(st+5,ends[i]+3))
-        # Leave instrumental breaks out of the selected phrase, while keeping holds.
-        stop=min(nxt,tail+140)
-        gap=0
-        for k in range(tail,stop):
-            gap=gap+1 if db[k]<-27 else 0
-            if gap>=8:stop=k-4;break
-        if nxt-stop<10:stop=nxt
-        if stop<=st+4 or st/50>=duration:raise ValueError('有歌词无法定位，请检查歌词版本或提供 LRC。')
-        if (stop-st)<20 or (stop-st)>600:flags[i]=True
-        result.append(dict(a=round(st/50,2),b=round(min(duration,stop/50),3),parts=parts,review=bool(flags[i])))
-    return result
+    from lyric_alignment import timeline
+    kana,phones,db,events=match(folder,lines,progress,with_events=True)
+    progress(91,'联合校准重复唱段与句尾')
+    return timeline(lines,kana,phones,db,events,duration,mixed=mixed)
 
 def create(folder,kind,raw,progress,method='quality'):
     from demand import lyric_audio
@@ -69,44 +69,60 @@ def create(folder,kind,raw,progress,method='quality'):
     progress(2,'读取歌词')
     if kind=='auto':
         from transcribe import recognize
-        with lyric_audio(folder,method,progress) as (work,method,step):
+        with lyric_audio(folder,method,progress,'dictation') as (work,method,step):
             items=recognize(work,step)
         rows=[dict(a=a,b=min(duration,b),parts=auto(text),review=True) for a,b,text in items]
     elif kind=='lrc':
         method='lrc'
-        entries=timed_lines(raw.decode('utf-8-sig'),duration)
-        rows=[dict(a=a,b=entries[i+1][0] if i+1<len(entries) else duration,parts=p,review=False) for i,(a,p) in enumerate(entries)]
+        rows=timed_lines(raw.decode('utf-8-sig'),duration)
     else:
         parts=pdf_lines(raw) if kind=='pdf' else [auto(s.strip()) for s in raw.decode('utf-8-sig').splitlines() if s.strip()]
         if not 1<=len(parts)<=650:raise ValueError('请提供 1 到 650 行日文歌词。')
         if sum(len(t) for p in parts for t,r in p)>24000:raise ValueError('歌词过长。')
-        with lyric_audio(folder,method,progress) as (work,method,step):
-            rows=segment_from_audio(work,parts,step,duration)
+        with lyric_audio(folder,method,progress,'align') as (work,method,step):
+            rows=segment_from_audio(work,parts,step,duration,mixed=method=='mix')
     progress(96,'保存时间轴与假名')
     return save(folder,dict(source=kind,rows=rows,method=method))
 
 def save(folder,doc):
+    import catalog
+    path=catalog.lyric_file(folder)
+    backup=path.with_name('lyrics.previous.json')
+    revision=doc.get('revision')
+    if revision and (not path.exists() or json.loads(path.read_text('utf8')).get('revision')!=revision):
+        raise ValueError('其他页面已修改歌词，请刷新后再试。')
+    if doc.get('restorePrevious'):
+        if not revision or not backup.is_file():raise ValueError('没有可恢复的上一版歌词。')
+        doc=json.loads(backup.read_text('utf8'))
     duration=json.loads((folder/'info.json').read_text('utf8'))['duration']
     rows=doc.get('rows',[])
     if not isinstance(rows,list) or not 1<=len(rows)<=650:raise ValueError('没有找到有效歌词。')
     clean=[];last=-1
     for i,r in enumerate(rows):
         a=round(float(r['a']),3);b=round(float(r['b']),3)
-        if not (last<a<b<=duration+.005 and b-a>=.05):
+        if not (0<=a<b<=duration+.005 and a>last and round(b-a,3)>=.05):
             raise ValueError(f'第 {i+1} 句时间无效，请检查起点顺序和结束时间。')
         last=a
         parts=r['parts']
+        # A translated line promoted to the main lyric has no readings yet.
+        if r.get('autoRuby') and isinstance(parts,list) and len(parts)==1 and isinstance(parts[0],list) and len(parts[0])==2:
+            word,kana=parts[0]
+            if isinstance(word,str) and not kana and 0<len(word)<=2400:
+                parts=auto(word)
         if not isinstance(parts,list) or not parts or len(parts)>500 or not all(isinstance(p,list) and len(p)==2 and all(isinstance(x,str) and len(x)<=600 for x in p) for p in parts):raise ValueError('歌词格式错误。')
-        clean.append(dict(a=a,b=b,parts=parts,review=bool(r.get('review'))))
-    import catalog
-    path=catalog.lyric_file(folder)
-    folder=path.parent
-    if doc.get('revision') and (not path.exists() or json.loads(path.read_text('utf8'))['revision']!=doc['revision']):
-        raise ValueError('其他页面已修改歌词，请刷新后再试。')
+        row=dict(a=a,b=b,parts=parts,review=bool(r.get('review')))
+        reason=r.get('reviewReason')
+        if row['review'] and isinstance(reason,str) and reason.strip():
+            row['reviewReason']=reason.strip()[:100]
+        translation=r.get('translation','')
+        if not isinstance(translation,str) or len(translation)>2400:raise ValueError(f'第 {i+1} 句译文无效或超过 2400 字。')
+        if translation.strip():row['translation']=translation.strip()
+        if 'practiceEnd' in r:
+            end=round(float(r['practiceEnd']),3)
+            if not (a<end<=b and round(end-a,3)>=.05):raise ValueError(f'第 {i+1} 句练习结束点超出范围。')
+            row['practiceEnd']=end
+        clean.append(row)
     clean_doc=dict(source=doc['source'],method=doc.get('method','saved'),revision=str(time.time_ns()),rows=clean)
-    with tempfile.NamedTemporaryFile('w',dir=folder,encoding='utf-8',delete=False) as f:
-        json.dump(clean_doc,f,ensure_ascii=False)
-    if path.exists():
-        (folder/'lyrics.previous.json').write_bytes(path.read_bytes())
-    os.replace(f.name,path)
+    if path.exists():catalog.atomic(backup,path.read_bytes())
+    catalog.atomic(path,json.dumps(clean_doc,ensure_ascii=False).encode())
     return clean_doc

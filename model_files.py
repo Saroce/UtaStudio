@@ -12,7 +12,24 @@ GROUPS = {
 }
 
 
+def missing(groups):
+    """Check the files actually loaded, including the merged separation model."""
+    absent = {}
+    for group in dict.fromkeys(groups):
+        names = ['quality-full.onnx'] if group == 'quality' else GROUPS[group]
+        files = [name for name in names if not (ROOT / name).is_file() or not (ROOT / name).stat().st_size]
+        if files:
+            absent[group] = files
+    return absent
+
+
+def require_all(groups):
+    absent = missing(groups)
+    if absent:
+        files = '、'.join(name for names in absent.values() for name in names)
+        command = '.venv\\Scripts\\python.exe models.py ' + ' '.join(absent)
+        raise ValueError(f'缺少模型 {files}。请在程序目录运行 {command} ，完成后重试。也可先只导入原曲和 LRC。')
+
+
 def require(group):
-    for name in (['quality-full.onnx'] if group == 'quality' else GROUPS[group]):
-        if not (ROOT / name).is_file():
-            raise ValueError(f'缺少模型 {name}。请在程序目录运行 .venv\\Scripts\\python.exe models.py {group} ，完成后重试。')
+    require_all([group])

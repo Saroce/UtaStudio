@@ -1,5 +1,5 @@
 """Group analyses by original file, independently of the separation mode."""
-import json, os, re, tempfile, time
+import json, math, os, re, tempfile, time
 from pathlib import Path
 
 MODES = ('quality', 'fast', 'solo')
@@ -61,8 +61,13 @@ def audio_spec(folder):
     path=folder/'audio.json'
     if not path.is_file():return None
     spec=json.loads(path.read_text('utf8'))
-    if not re.fullmatch(r'[a-f0-9]{24}\.(?:mp3|flac)',spec['source']):
-        raise ValueError('原曲文件名无效。')
+    if (not isinstance(spec,dict) or not isinstance(spec.get('source'),str)
+            or not re.fullmatch(r'[a-f0-9]{24}\.(?:mp3|flac)',spec['source'])
+            or type(spec.get('frames')) is not int or spec['frames']<=0
+            or type(spec.get('gain')) not in (int,float) or not 0 < spec['gain'] < math.inf
+            or not isinstance(spec.get('solo',False),bool)):
+        raise ValueError('原曲索引无效。')
+    spec.setdefault('solo',False)
     return spec
 
 def original(folder,spec):
@@ -75,14 +80,16 @@ def original(folder,spec):
 def items(lib,include_removed=False):
     meta=read(lib)
     rows=[]
-    from features import flags
+    from features import audit
     lyrics={}
     for file in lib.glob('*/info.json'):
         uid=file.parent.name
         if not ID.fullmatch(uid):continue
         try:
             row=json.loads(file.read_text('utf8'))
-            if row['id']!=uid or row['mode'] not in (*MODES,'original'):continue
+            if (not isinstance(row,dict) or row['id']!=uid or row['mode'] not in (*MODES,'original')
+                    or type(row.get('duration')) not in (float,int) or not 0<row['duration']<=1200
+                    or type(row.get('created')) not in (float,int) or not math.isfinite(row['created'])):continue
             key=song(meta,uid)
             if (file.parent/'lyrics.json').is_file():
                 doc=json.loads((file.parent/'lyrics.json').read_text('utf8'))
@@ -91,13 +98,18 @@ def items(lib,include_removed=False):
             removed=meta.get(uid,{}).get('removed',0)
             if removed and not include_removed:continue
             size=sum(f.stat().st_size for f in file.parent.iterdir() if f.name in GENERATED)
-            spec=audio_spec(file.parent)
-            src=original(file.parent,spec) if spec else None
+            try:
+                spec=audio_spec(file.parent)
+                src=original(file.parent,spec) if spec else None
+                status=audit(file.parent,row,spec,key)
+            except (OSError,KeyError,ValueError):
+                src=None
+                status=dict(hasStems=False,hasPitch=False,issues={'mapping':'原曲索引无效，请检查曲库备份。'})
             shared=src.stat().st_size if src and src.is_file() else 0
             if shared and src.suffix=='.flac':
                 cover=src.with_suffix('.cover')
                 if not cover.is_symlink() and cover.is_file():shared+=cover.stat().st_size
-            rows.append(dict(row,songId=key,removed=removed,bytes=size,**flags(file.parent),
+            rows.append(dict(row,songId=key,removed=removed,bytes=size,**status,
                              sharedBytes=shared,sourceFile=src.name if src else ''))
         except (OSError,KeyError,ValueError):continue
     for row in rows:

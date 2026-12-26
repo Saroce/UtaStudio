@@ -1,17 +1,21 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>UtaStudio</title><link rel="stylesheet" href="/practice.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/library.css"><link rel="stylesheet" href="/tasks.css"><link rel="stylesheet" href="/studio.css"><script src="/SignalsmithStretch.js" defer></script><script src="/sound.js" defer></script><script src="/melody.js" defer></script><script src="/tasks.js" defer></script><script src="/library.js" defer></script><script src="/practice.js" defer></script><script src="/app.js" defer></script></head>
+<title>UtaStudio</title><link rel="stylesheet" href="/practice.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/library.css"><link rel="stylesheet" href="/tasks.css"><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/recording.css">
+<script src="/SignalsmithStretch.js" defer></script><script src="/sound.js" defer></script><script src="/melody.js" defer></script><script src="/tasks.js" defer></script><script src="/library.js" defer></script><script src="/timing.js" defer></script><script src="/practice.js" defer></script>
+<script src="/compare.js" defer></script><script src="/capture.js" defer></script><script src="/recording.js" defer></script><script src="/resume.js" defer></script><script src="/app.js" defer></script></head>
 <body>
 <header><div class="row bar"><div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" fill="none"><rect x="0" y="0" width="36" height="36" rx="11" fill="#91f2c6"/><path d="M7 19h3l3-8 4 15 4-18 3 14 2-5h3" stroke="#0c2c23" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/></svg>UtaStudio</div>
 <i></i>
 <button id="library" class="bare" data-icon="library">曲库</button>
 <button id="import" class="green" data-icon="plus">导入音乐</button></div></header>
 <main>
+<div id="startup" class="row" role="status"><span>正在加载工作台…</span><i></i><a href="/">重新加载</a></div>
 <div id="notice" hidden></div>
 <div id="progress" hidden><div class="row"><strong id="working"></strong><i></i><span id="percent"></span><button id="cancel" class="bare">取消</button></div><progress id="meter" max="100"></progress></div>
 <div id="empty" hidden><h1>听清每一个音</h1><p>导入原曲即可播放，歌词、分轨和音高可随时添加。</p><button class="green" id="first">选择本地音乐</button></div>
 <div id="studio" hidden>
 <div class="row song"><div class="intro row"><button id="songCover" hidden title="查看歌曲封面" aria-label="查看歌曲封面"></button><h1 id="title"></h1></div><i></i>
+<button id="continuePractice" hidden></button>
 <div id="pages" class="switch"><button id="analysisPage">音高分析</button><button id="lyricPage">歌词练习</button></div>
 <button id="export" data-icon="save">导出</button></div>
 <div class="row tracks"><div class="switch" id="mode"><button data-track="mix" data-icon="mix">原曲</button><button data-track="vocals" data-icon="mic">人声</button><button data-track="backing" data-icon="music">伴奏</button><button data-track="mixer" data-icon="mixing" title="分别调节人声与伴奏的音量">混音</button></div>
@@ -44,7 +48,7 @@
 <select id="speed" aria-label="播放速度" aria-keyshortcuts="X C" title="X 减速，C 加速（每次 0.1×，范围 0.2× 至 2.0×）"></select>
 <div class="volume"><button id="mute" class="bare" data-icon="sound" title="静音"></button><input aria-label="音量" type="range" min="0" max="1" step=".01" value=".85" id="vol"></div>
 </div>
-<div class="row ab"><button id="markA" title="设为选段起点">A 起点</button><button id="markB" title="设为选段终点">B 终点</button><span id="range">未选段</span><i></i><button id="replay">回听</button><button id="bookmark">收藏选段</button><button id="clear" class="bare">清除</button></div>
+<div class="row ab"><button id="markA" title="设为选段起点">A 起点</button><button id="markB" title="设为选段终点">B 终点</button><span id="range">未选段</span><i></i><button id="recordRange" data-icon="mic">录音对比</button><button id="replay">回听</button><button id="bookmark">收藏选段</button><button id="clear" class="bare">清除</button></div>
 </section>
 <div class="practiceOnly" id="practicePane">
 <div class="lyricTools row">
@@ -52,8 +56,8 @@
 <button id="lineAnalysis" hidden>＋ 追加分析</button>
 <label class="rangeToggle" hidden><input type="checkbox" id="showRanges" aria-controls="songLines">逐句音域</label>
 <select id="highFilter" aria-label="按每句最高音筛选" hidden><option value="0">全部音域</option></select>
-<button id="follow" class="bare">自动跟随</button>
-<button id="smaller" class="bare" title="缩小歌词">A−</button><button id="larger" class="bare" title="放大歌词">A＋</button>
+<div class="followButtons"><button id="follow" class="bare">自动跟随</button>
+<button id="smaller" class="bare" title="缩小歌词">A−</button><button id="larger" class="bare" title="放大歌词">A＋</button></div>
 </div>
 <div id="songLines" tabindex="0" aria-label="逐句歌词"></div><p id="noHigh" hidden>当前调下没有符合条件的句子，请降低筛选音高或选择「全部音域」。</p>
 <div id="noLines" hidden><h2>为这首歌添加歌词</h2><p>选择带假名的日语 PDF、TXT 或 LRC，也可以在本机听写出一份草稿。</p><button class="green" id="emptyLyrics">添加歌词</button></div>

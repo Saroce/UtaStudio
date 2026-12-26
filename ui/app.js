@@ -19,6 +19,7 @@ $('modal').onclick=e=>{if(e.target===$('modal')&&e.offsetX<0)$('modal').close()}
 function loadSaved(){try{return JSON.parse(localStorage.getItem('clips-'+d.id)||'[]')}catch{return []}}
 function save(){try{localStorage.setItem('clips-'+d.id,JSON.stringify(saved))}catch{toast('浏览器未允许保存')}}
 function releasePlayers(){
+ Recording.close();Rehearsal.leave();
  Practice.reset();Sound.release();
  $('songCover').hidden=true;$('songCover').replaceChildren();
  const old=Object.values(players);
@@ -74,8 +75,8 @@ async function openSong(id,practice=null,keepPosition=false){
   if(b.hidden)return;
   let player=new Audio();players[key]=player;player.preload=key==='mix'?'auto':'none';
   player.onplay=player.onpause=()=>{if(player===audio)playIcon()};
-  player.ontimeupdate=()=>{if(document.hidden&&player===audio&&!player.paused&&Practice.active)Practice.finish()};
-  player.onended=()=>{if(player===audio&&Practice.finish())return;if(player===audio&&loop){jump(region?.a||0);play()}};
+  player.ontimeupdate=()=>{if(Recording.active)return;if(player===audio&&!player.paused){Rehearsal.mark();if(document.hidden&&Practice.active)Practice.finish()}};
+  player.onended=()=>{if(Recording.active)return;if(player===audio&&Practice.finish())return;if(player===audio&&loop){jump(region?.a||0);play()}};
   player.onerror=()=>{
    if(players[key]!==player||!player.getAttribute('src'))return;
    if(key==='mixer'&&track==='mixer'){chooseTrack('mix');toast('此浏览器无法读取混音，已切回原曲。')}
@@ -90,11 +91,7 @@ async function openSong(id,practice=null,keepPosition=false){
  if(hi-lo<14){hi+=Math.ceil((14-(hi-lo))/2);lo=hi-14}
  updateRangeLabel();
  localStorage.setItem('vs-last',id);changeView();rangeUI();renderList();previous=-1;Practice.load(lyrics,practice);paint();
- if(resume){
-  if(players[resume.track])chooseTrack(resume.track);
-  jump(Math.min(d.duration,resume.time));changeView();
-  if(resume.running)play()
- }
+ await Rehearsal.restore(resume,practice)
 }
 function updateRangeLabel(){
  const good=d.notes.filter(n=>!n[4]&&n[1]-n[0]>=12).map(n=>n[2]).sort((a,b)=>a-b);
@@ -145,7 +142,7 @@ $('toStart').onclick=()=>seekEdge(false);
 $('toEnd').onclick=()=>seekEdge(true);
 $('back').onclick=()=>moveTo(pos()-3);$('next').onclick=()=>moveTo(pos()+3);
 document.addEventListener('keydown',e=>{
- if(!d||$('modal').open||e.isComposing||e.target.isContentEditable)return;
+ if(!d||Recording.active||$('modal').open||e.isComposing||e.target.isContentEditable)return;
  if((e.code==='KeyX'||e.code==='KeyC')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
   if(e.target!==speed&&e.target.matches('textarea,select,input:not([type=range],[type=checkbox])'))return;
   e.preventDefault();
@@ -211,13 +208,34 @@ function draw(){
  }
  g.restore();$('head').style.left=X(pos())+'px'
 }
+let waveCache;
+function waveLayers(width,height,scale){
+ if(waveCache?.wave===d.wave&&waveCache.width===width&&waveCache.height===height&&waveCache.scale===scale)return waveCache;
+ const [idle,played]=['#586575','#79d9ad'].map(color=>{
+  const layer=document.createElement('canvas');
+  layer.width=Math.round(width*scale);layer.height=Math.round(height*scale);
+  const g=layer.getContext('2d'),mid=height/2;
+  g.scale(scale,scale);g.fillStyle=color;
+  for(let x=0;x<width;x+=3){
+   const v=Math.max(1,d.wave[Math.floor(x/width*d.wave.length)]**.64/19*mid);
+   g.fillRect(x,mid-v,2,v*2)
+  }
+  return layer
+ });
+ return waveCache={idle,played,width,height,scale,wave:d.wave}
+}
 function drawWave(){
- if(!d)return;const el=$('wave'),g=canvas(el),width=el.clientWidth,H=el.clientHeight,mid=H/2;
+ if(!d)return;const el=$('wave'),g=canvas(el),width=el.clientWidth,H=el.clientHeight;
+ if(!width||!H)return;
  const f=t=>width*t/d.duration;
  g.fillStyle='#ffffff09';if(d.hasPitch)g.fillRect(f(view),0,f(span),H);
  if(region){g.fillStyle='#76eab333';g.fillRect(f(region.a),0,f((region.b||region.a)-region.a),H)}
- for(let x=0;x<width;x+=3){let v=Math.max(1,d.wave[Math.floor(x/width*d.wave.length)]**.64/19*mid);g.fillStyle=x<f(pos())?'#79d9ad':'#586575';g.fillRect(x,mid-v,2,v*2)}
- g.fillStyle='#fff';g.fillRect(f(pos()),0,1.5,H)
+ const scale=devicePixelRatio||1,{idle,played}=waveLayers(width,H,scale);
+ const cut=clamp(Math.round(f(pos())*scale),0,idle.width);
+ g.save();g.resetTransform();
+ if(cut)g.drawImage(played,0,0,cut,played.height,0,0,cut,played.height);
+ if(cut<idle.width)g.drawImage(idle,cut,0,idle.width-cut,idle.height,cut,0,idle.width-cut,idle.height);
+ g.restore();g.fillStyle='#fff';g.fillRect(f(pos()),0,1.5,H)
 }
 function changeView(){if(!d)return;span=Math.min(+$('zoom').value||d.duration,d.duration);view=clamp(pos()-span*.35,0,d.duration-span);draw();drawWave()}
 $('zoom').onchange=changeView;window.addEventListener('resize',()=>{draw();drawWave()});
@@ -233,7 +251,7 @@ function paint(){
  if(d.hasPitch)$('head').style.left=clamp(X(t),38,w-18)+'px';drawWave()
 }
 function frame(){
- if(audio&&!drag){
+ if(audio&&!drag&&!Recording.active){
    if(Practice.active&&!audio.paused)Practice.finish();
    if(!audio.paused&&region?.b&&pos()>=region.b){if(loop)audio.currentTime=region.a;else{audio.pause();audio.currentTime=region.b}}
    if(previous!==pos())paint()
@@ -323,13 +341,14 @@ $('export').onclick=()=>{
  if(Sound.key||track==='mixer')$('content').insertAdjacentHTML('afterbegin','<p>升降调和混音只作用于试听。导出的文件保留原调和原始分轨。</p>');
  Practice.exportButton()
 };
-$('library').onclick=Library.open;
+$('library').onclick=()=>Library.open();
 function importDialog(file=null,lyric=null){Tasks.options({file,lyrics:lyric})}
 $('addAnalysis').onclick=()=>Library.appendAnalysis(d.id);
 $('import').onclick=$('first').onclick=()=>importDialog();
 document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{
- e.preventDefault();const files=Array.from(e.dataTransfer.files);const lyrics=files.find(f=>/\.(pdf|txt|lrc)$/i.test(f.name)),song=files.find(f=>f!==lyrics);
+ e.preventDefault();if(Recording.active)return;
+ const files=Array.from(e.dataTransfer.files);const lyrics=files.find(f=>/\.(pdf|txt|lrc)$/i.test(f.name)),song=files.find(f=>f!==lyrics);
  if(lyrics&&!song&&d)Practice.add(lyrics);else if(files.length)importDialog(song,lyrics)
 });
 $('cancel').onclick=async()=>{$('cancel').disabled=true;await fetch('/cancel',{method:'POST',headers:{'X-VocalScope':'1'}})};
@@ -359,6 +378,12 @@ async function statusCheck(force=false){
  }
 }
 async function init(){
+ // A running older server may serve the new app.js but reject newer scripts.
+ if([typeof Sound,typeof Melody,typeof Library,typeof Tasks,typeof Practice,
+     typeof Timing,typeof Recording,typeof Rehearsal,typeof Capture,typeof TakeCompare].includes('undefined')){
+  throw Error('部分工作台脚本没有加载。更新后旧服务可能仍在运行。请关闭所有 UtaStudio 标签页，待后台服务退出后重新启动（通常约 5 分钟）。')
+ }
+ Sound.setup();Melody.setup();Practice.setup();Recording.setup();Rehearsal.setup();
  const songs=await get('/library');
  const showLibrary=location.hash==='#library',showImport=location.hash==='#import';
  const target=location.hash.match(/^#practice\/([a-f0-9]{24})$/)?.[1];
@@ -367,7 +392,11 @@ async function init(){
  if(songs.length){
   const groups=Library.group(songs);
   const current=groups.find(g=>g.some(r=>r.id===id))||groups[0];
-  await openSong(target&&current.some(r=>r.id===target)?target:current[0].id,target?true:null);
+  const pick=current.find(r=>r.id===id)||current[0];
+  if(pick.issues?.source||pick.issues?.mapping){
+   $('empty').hidden=false;
+   if(!showImport&&!showLibrary)await Library.open()
+  }else await openSong(pick.id,target?true:null);
  }else $('empty').hidden=false;
  if(showLibrary)await Library.open();
  await statusCheck();if(showImport)importDialog();poll()
@@ -384,5 +413,9 @@ window.addEventListener('hashchange',async()=>{
  history.replaceState(null,'','/');
  try{await openSong(id,true)}catch(e){notice(e.message)}
 });
-Sound.setup();Melody.setup();Practice.setup();
-init().catch(e=>notice(e.message))
+init().then(()=>{$('startup').hidden=true}).catch(e=>{
+ const panel=$('startup');
+ panel.classList.add('failed');
+ panel.querySelector('span').textContent='工作台启动失败。'+(e.name==='SecurityError'?'请允许此站点使用浏览器本地存储。':e.message);
+ console.error(e)
+})

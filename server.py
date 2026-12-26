@@ -54,6 +54,30 @@ def lyric_worker(folder,kind,raw,method):
         busy.release()
 
 class Handler(BaseHTTPRequestHandler):
+    def analyze_take(self):
+        from recording import analyze, MIN_BYTES, MAX_BYTES
+        try:
+            size=int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            size=0
+        if not MIN_BYTES<=size<=MAX_BYTES or self.headers.get_content_type()!='audio/wav':
+            return self.data({'message':'请选择 0.08 至 125 秒的单声道 WAV 录音。'},400)
+        if not busy.acquire(False):
+            return self.data({'message':'分析任务正在运行，完成后可重试录音分析。'},409)
+        try:
+            self.connection.settimeout(30)
+            raw=self.rfile.read(size)
+            if len(raw)!=size:raise ValueError('录音传输不完整。')
+            result=analyze(raw)
+        except ValueError as e:
+            return self.data({'message':str(e)},400)
+        except Exception:
+            logging.exception('Pitch analysis failed')
+            return self.data({'message':'录音分析失败，可保留录音后重试。'},500)
+        finally:
+            busy.release()
+        self.data(result)
+
     def lyric_post(self,uid,kind,method):
         folder=LIB/uid
         if not (folder/'info.json').exists():return self.send_error(404)
@@ -97,6 +121,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get('X-VocalScope')!='1':return self.send_error(403)
         url=urlsplit(self.path); q=parse_qs(url.query)
+        if url.path=='/recording/analyze':return self.analyze_take()
         m=re.fullmatch(r'/lyrics/([a-f0-9]{24})',url.path)
         if m:return self.lyric_post(m[1],q.get('kind',[''])[0],q.get('method',['quality'])[0])
         m=re.fullmatch(r'/append/([a-f0-9]{24})',url.path)
@@ -148,7 +173,19 @@ class Handler(BaseHTTPRequestHandler):
                     b=self.rfile.read(min(1024*512,length))
                     if not b:raise IOError()
                     tmp.write(b);h.update(b);length-=len(b)
-            threading.Thread(target=worker,args=(path,name,mode,catalog.keys(h),q.get('pitch',['1'])[0]!='0'),daemon=True).start()
+            ids=catalog.keys(h)
+            repair=q.get('repair',[''])[0]
+            if repair:
+                import demand
+                try:
+                    demand.check_repair(LIB,repair,ids)
+                except ValueError as e:
+                    path.unlink(missing_ok=True)
+                    update(status='error',message=str(e))
+                    busy.release()
+                    return self.data({'message':str(e)},400)
+                mode='original'
+            threading.Thread(target=worker,args=(path,name,mode,ids,q.get('pitch',['1'])[0]!='0'),daemon=True).start()
         except Exception:
             if path:path.unlink(missing_ok=True)
             busy.release()
@@ -168,12 +205,21 @@ class Handler(BaseHTTPRequestHandler):
         lyric=re.fullmatch(r'/lyrics/([a-f0-9]{24})',path)
         if lyric:
             if not catalog.visible(LIB/lyric[1]):return self.send_error(404)
+            q=parse_qs(u.query)
+            if q.get('timing')==['1']:
+                from lyrics import timing_wave
+                try:
+                    result=timing_wave(LIB/lyric[1],float(q['a'][0]),float(q['b'][0]))
+                except (KeyError,ValueError,OverflowError,OSError,RuntimeError):
+                    return self.data({'message':'无法读取这段波形。'},400)
+                return self.data(result)
             file=catalog.lyric_file(LIB/lyric[1])
             return self.data(json.loads(file.read_text('utf8')) if file.exists() else {'rows':[]})
         if path=='/library':
             return self.data(catalog.items(LIB,include_removed=u.query=='all=1'))
         virtual=None
-        if path in ('/','/app.js','/style.css','/practice.js','/practice.css','/library.js','/library.css','/tasks.css','/tasks.js','/sound.js','/melody.js','/studio.css','/SignalsmithStretch.js'):
+        if path in ('/','/app.js','/style.css','/practice.js','/practice.css','/library.js','/library.css','/tasks.css','/tasks.js','/sound.js','/melody.js','/studio.css','/SignalsmithStretch.js',
+                    '/recording.js','/recording.css','/compare.js','/capture.js','/resume.js','/timing.js'):
             f=ROOT/'ui'/('index.html' if path=='/' else path[1:])
         else:
             m=re.fullmatch(r'/music/([a-f0-9]{24})/(cover|data\.json|(?:mix|vocals|backing|mixer)\.wav|(?:vocals|backing)\.flac|(?:pitch|notes)\.csv)',path)
@@ -181,7 +227,9 @@ class Handler(BaseHTTPRequestHandler):
             if not catalog.visible(LIB/m[1]):return self.send_error(404)
             folder=LIB/m[1]
             f=folder/m[2]
-            spec=catalog.audio_spec(folder)
+            try:spec=catalog.audio_spec(folder)
+            except (ValueError,OSError,KeyError):
+                return self.data({'message':'原曲索引异常，请在曲库中检查。'},409)
             if f.name=='cover':
                 import artwork
                 cover=artwork.load(catalog.original(folder,spec)) if spec else None
@@ -192,8 +240,8 @@ class Handler(BaseHTTPRequestHandler):
                 except (BrokenPipeError,ConnectionError):pass
                 return
             if f.name=='data.json':
-                from features import flags
-                d=json.loads(f.read_text('utf8'))
+                from features import flags,player_data
+                d=player_data(folder)
                 return self.data(dict(d,hasFlac=bool(spec),songId=catalog.song(catalog.read(LIB),folder.name),**flags(folder)))
             if f.name=='mixer.wav':
                 import audio_store

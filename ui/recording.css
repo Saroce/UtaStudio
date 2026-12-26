@@ -1,0 +1,57 @@
+#continuePractice,#recordRange{color:var(--mint);border-color:#345448;background:#1d342e}
+#continuePractice{font-size:13px;padding:6px 10px}
+#takeDialog{width:min(880px,96vw);max-width:96vw;max-height:94dvh;padding:20px 24px;color:var(--text);--blue:#79b6ff}
+#takeDialog .takeTop{padding-bottom:12px;border-bottom:1px solid var(--edge)}
+#takeDialog button,#takeDialog select{font-size:13px;padding:7px 11px}
+#takeDialog .takeRow,#takeDialog label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#takeDialog .takeRow>i{flex:1}
+#takeDialog .takeSelection{margin:14px 0 10px;gap:13px}
+#takeInfo,#takeEngine,#takeDialog label,.takeHint{font-size:12px;color:#adbacc}
+#takeInfo,#takeMetrics strong,#delayText{font-variant-numeric:tabular-nums}
+#takeText{font:500 23px/1.6 'Yu Gothic','Meiryo',sans-serif;margin:8px 0 14px;overflow-wrap:anywhere}
+#takeText:empty,#takeSpans:empty{display:none}
+#takeHistory{max-width:100%}
+.takeChart{padding:13px 15px;background:#10161c;border:1px solid #2d3943;border-radius:13px}
+#takeDialog .takeLegend{color:#b8c5d2;gap:14px;font-size:12px}
+.takeLegend span:before{content:"";display:inline-block;vertical-align:middle;margin-right:6px;height:3px;width:14px;background:var(--mint);border-radius:4px}
+.takeLegend span:nth-child(2):before{background:var(--blue)}
+.takeLegend span:nth-child(3):before{background:var(--gold)}
+#takePlot{position:relative;margin:8px 0}
+#takeGraph{height:clamp(164px,26dvh,278px);cursor:pointer}
+#takeHead{position:absolute;top:5px;bottom:24px;width:1.5px;background:#eff4fc;pointer-events:none}
+#takeNoPitch{position:absolute;inset:42% 0 auto;text-align:center;pointer-events:none}
+#takeMetrics{display:grid;grid-template-columns:repeat(6,1fr);padding:11px 0 1px;border-top:1px solid #29333d;color:#9eaec1;font-size:12px;gap:10px}
+#takeMetrics strong{display:block;color:var(--text);font-size:16px;font-weight:550}
+#takeMetrics div:first-child strong{color:var(--blue)}
+#takeDialog #takeSpans{margin:12px 0 0;font-size:12px;color:var(--gold)}
+#takeDialog #takeSpans button{font-size:12px;padding:4px 8px;background:#322821;border-color:#5b4834}
+#takeDialog #takeSpans button:hover{border-color:var(--gold)}
+#takeDialog #takeSpans .again{color:var(--mint);background:transparent;border-color:#365548}
+#takeDialog .takeListen{margin:14px 0}
+#takeDialog #hearOriginal{color:var(--mint)}
+#takeDialog #hearTake,#takeDialog #takeKeep{color:var(--blue)}
+#takeDialog #takeDelete,#takeDialog #takeCancel{color:#ffaca7}
+#takeDialog #takeAdjust{border-top:1px solid var(--edge);padding:10px 0}
+#takeDelay{accent-color:var(--blue);height:5px;width:132px}
+#delayText{width:51px;color:white}
+#takeDialog .takeControls{gap:12px;background:#222931;border-radius:11px;padding:12px;margin-bottom:9px}
+#takeDialog .takeControls select{background:#161c22}
+#takeDialog #takeStart{padding:8px 16px}
+#takeState{font-size:13px;color:#b8f4d9;overflow-wrap:anywhere}
+.takeLevel{width:70px;height:5px;border-radius:5px;background:#101319;overflow:hidden}
+.takeLevel i{display:block;background:var(--mint);height:100%}
+.takeHint{margin-top:4px;line-height:1.6}
+@media(max-width:760px){
+ #takeDialog{padding:12px}
+ #takeDialog .takeLegend{gap:7px}
+ .takeChart{padding:10px}
+ #takeMetrics{grid-template-columns:repeat(3,1fr)}
+ #takeMetrics strong{font-size:14px}
+ #takeDialog button,#takeDialog select{padding:6px 8px;font-size:12px}
+ #takeDialog .takeRow>i{display:none}
+ #takeText{font-size:19px}
+ #takeDelay{width:96px}
+ #continuePractice{font-size:12px;padding:5px 7px}
+ .song{flex-wrap:wrap}
+ #takeDialog .takeControls{gap:7px}
+}
