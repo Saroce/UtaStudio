@@ -4,6 +4,7 @@ const Practice=(()=>{
  let follow='auto',followTimer=null,draggingScroll=false;
  let pending=null,waiting=false,held=false,lastPaint='',response=false;
  let autoTrim=false,undo=[],redo=[],saving=false,stopEditing=null;
+ let training=null,closePlan=null;
  const padding=[0,.05,.1,.2,.3,.5],delays=[0,.5,1,2,3,4,5];
  const plain=r=>r.parts.map(p=>p[0]).join('');
  const reviewHint=r=>!r.review?'':r.reviewReason?'建议复核 · '+r.reviewReason:'建议复核时间或文字';
@@ -12,15 +13,27 @@ const Practice=(()=>{
  const number=i=>String(i+1).padStart(2,'0');
  function clear(){
   clearTimeout(pending);waiting=false;held=false;response=false;focus=null;lastPaint='';
+  if(training){
+   const {before}=training;
+   training=null;audio.pause();
+   speed.value=String(before.rate);Sound.mix(before.voice,before.music);chooseTrack(before.track);
+   Drill.display(null);
+  }
   if(isOn&&audio)sync(pos())
  }
+ function stopDrill(){
+  if(closePlan){closePlan();closePlan=null;$('modal').close()}
+  if(training)clear()
+ }
  function reset(){
+  stopDrill();
   if(stopEditing){stopEditing();$('modal').close()}
   Melody.reset();isOn=false;clear();doc={rows:[]};items=[];index=-1;setFollow('auto');
   undo=[];redo=[];readOptions()
  }
  function load(data,practice,editing=false){
   if(!editing){
+   stopDrill();
    if(stopEditing){stopEditing();$('modal').close()}
    undo=[];redo=[]
   }
@@ -35,6 +48,8 @@ const Practice=(()=>{
   if(on){if(loop)toggleLoop();region=null;rangeUI()}
   document.body.classList.toggle('practicing',on);
   $('analysisPage').classList.toggle('on',!on);$('lyricPage').classList.toggle('on',on);
+  $('analysisPage').setAttribute('aria-pressed',!on);$('lyricPage').setAttribute('aria-pressed',on);
+  document.querySelector('.workspaceBody').scrollTop=0;
   localStorage.setItem('uta-page-'+d.id,on?'lyrics':'pitch');
   if(on){if(!keepScroll)window.scrollTo(0,0);index=-1;lastPaint='';Melody.drawGraph();sync(pos());scrollToLine(false)}
   else changeView();
@@ -43,14 +58,25 @@ const Practice=(()=>{
  function scrollToLine(smooth=true){
   if(!active()||follow!=='auto'||!items[index]||items[index].hidden)return;
   const area=$('songLines'),el=items[index];
-  let mid=el.offsetTop+el.offsetHeight/2;
-  area.scrollTo({top:mid-area.clientHeight*.41,behavior:smooth?'smooth':'instant'})
+  const top=el.offsetTop+el.offsetHeight/2-area.clientHeight*.41;
+  // Prefer a complete line of ruby text at the top without moving a tall
+  // translation or an expanded pitch graph away from its reading position.
+  let aligned=top,distance=Math.min(42,area.clientHeight*.17);
+  for(let i=index;i>=0&&top>0;i--){
+   const row=items[i];
+   if(row.hidden)continue;
+   const y=row.offsetTop;
+   if(Math.abs(y-top)<distance){aligned=y;distance=Math.abs(y-top)}
+   if(y<=top)break
+  }
+  area.scrollTo({top:aligned,behavior:smooth?'smooth':'instant'})
  }
  function setFollow(mode){
   clearTimeout(followTimer);
   follow=mode;
   const on=mode==='auto';
-  $('follow').classList.toggle('enabled',on);$('follow').textContent=on?'自动跟随':'回到当前句';
+  $('follow').classList.toggle('enabled',on);$('follow').setAttribute('aria-pressed',on);
+  $('follow').querySelector('span').textContent=on?'自动跟随':'回到当前句';
   if(on)scrollToLine()
  }
  // Manual scrolling only suspends following. Only the toolbar can turn it off.
@@ -76,27 +102,34 @@ const Practice=(()=>{
   const k=focus?clamp(find(t),focus.i,focus.j):find(t);
   if(!inside(k))return;
   if(d.hasPitch)Melody.sync(t,k);
-  const r=rows()[k],live=t>=r.a&&t<r.b;
-  let state=waiting?'准备中':focus?focus.mode==='duet'?(response?'轮到你唱':'示范'):(focus.i!==focus.j?'多句循环':focus.mode==='loop'?'单句循环':'单句试听'):live?'':t<r.a?'前奏':k===rows().length-1?'尾奏':'间奏';
-  let sig=[k,state,live,held,audio.paused,focus?.i,focus?.j,focus?.mode].join('-');
+  // Selection follows line starts. The actual end still controls the
+  // interlude label and whether the single-line button pauses or replays.
+  const r=rows()[k],started=t>=r.a,live=started&&t<r.b;
+  let state=waiting?'准备中':training?'渐进跟唱':focus?focus.mode==='duet'?(response?'轮到你唱':'示范'):(focus.i!==focus.j?'多句循环':focus.mode==='loop'?'单句循环':'单句试听'):live?'':t<r.a?'前奏':k===rows().length-1?'尾奏':'间奏';
+  let sig=[k,state,started,held,audio.paused,focus?.i,focus?.j,focus?.mode].join('-');
+  if(training)sig+='-'+[track,speed.value,$('voiceGain').value].join('-');
   if(sig===lastPaint)return;
   lastPaint=sig;
   const moved=k!==index;
   const old=index;index=k;
   $('counter').textContent=number(k)+' / '+rows().length;
   $('practiceState').textContent=state;
+  if(training)Drill.display(training,waiting);
   Melody.navigation(k);
+  if(training){
+   $('prevLine').disabled=training.line===0;
+   $('nextLine').disabled=training.line===training.selected.length-1
+  }
   const repeating=!!focus&&focus.mode!=='once';
   $('lineRepeat').classList.toggle('enabled',repeating);
-  $('lineRepeat').innerHTML=icon('loop')+(focus?.mode==='duet'?'交替跟唱':focus?.i!==focus?.j?'多句循环':'单句循环');
+  $('lineRepeat').innerHTML=icon('loop')+(training?'结束跟唱':focus?.mode==='duet'?'交替跟唱':focus?.i!==focus?.j?'多句循环':'单句循环');
   for(const i of new Set([old,k])){
    if(!items[i])continue;
-   // Navigation and the pause button still follow the selection during padding.
    const el=items[i],playing=i===k&&!audio.paused&&(live||!!focus);
-   const inLine=i===k&&live&&!waiting&&!held;
+   const selected=i===k&&started;
    if(i===k)el.setAttribute('aria-current','location');else el.removeAttribute('aria-current');
-   el.classList.toggle('current',inLine);
-   el.classList.toggle('sounding',inLine&&playing);
+   el.classList.toggle('current',selected);
+   el.classList.toggle('sounding',selected&&!audio.paused&&!waiting&&!held);
    const btn=el.querySelector('.single');
    btn.innerHTML=icon(playing?'pause':'play');
    btn.title=playing?'暂停':i===k&&focus&&t>focus.a&&t<focus.b?'继续':'只播放这一句';
@@ -132,7 +165,12 @@ const Practice=(()=>{
    return false
   }
   audio.pause();held=true;
-  if(focus.mode==='once'){audio.currentTime=focus.b;paint();return true}
+  if(training){
+   advanceTraining();return true
+  }
+  if(focus.mode==='once'){
+   audio.currentTime=focus.b;paint();focus.finished?.();return true
+  }
   const again=()=>{
    waiting=false;
    if(focus.mode==='duet'){
@@ -172,7 +210,7 @@ const Practice=(()=>{
  }
  function snapshot(){
   const state={pre,post,gap,autoTrim};
-  if(focus&&focus.mode!=='once'){
+  if(focus&&focus.mode!=='once'&&!training){
    const {i,j,mode}=focus;
    Object.assign(state,{i,j,mode,a:rows()[i].a,b:rows()[j].b,guide:focus.guide,response})
   }
@@ -203,13 +241,14 @@ const Practice=(()=>{
  }
  function next(dir){
   if(!active())return;
+  if(training){skipTraining(dir);return}
   let i=index+dir;
   while(inside(i)&&items[i].hidden)i+=dir;
   if(!inside(i))return;
   setFollow('auto');
-  if(focus)segment(i,focus.mode);else continuous(i)
+  if(focus)segment(i,focus.mode);else playFrom(rows()[i].a)
  }
- function continuous(i){clear();jump(rows()[i].a);play()}
+ function playFrom(t){clear();jump(t);play()}
  function repeat(i){
   if(focus?.mode==='loop'&&focus.i===i&&focus.j===i){clear();return}
   segment(i,'loop')
@@ -223,6 +262,65 @@ const Practice=(()=>{
   if(index===i&&held&&focus){play();return}
   segment(i)
  }
+ function drill(indices){
+  if(!rows().length)return toast('请先添加歌词。');
+  if(Recording.active)return toast('请先退出录音对比。');
+  if(stopEditing)return toast('请先完成歌词校准。');
+  const chosen=Array.isArray(indices)?[...new Set(indices.filter(i=>Number.isInteger(i)&&inside(i)))]:[];
+  stopDrill();audio.pause();clear();
+  if(!isOn)show(true);
+  const song=d;
+  closePlan=Drill.open({
+   rows:rows(),indices:chosen.length?chosen:[Math.max(0,index)],
+   closed:()=>{closePlan=null},
+   start:plan=>{
+    if(song!==d||Recording.active)return;
+    if(+$('highFilter').value){$('highFilter').value='0';$('highFilter').onchange()}
+    setFollow('auto');
+    const before={track,rate:+speed.value,voice:+$('voiceGain').value,music:+$('musicGain').value};
+    training={...plan,line:0,step:0,repeat:0,before};
+    playTraining()
+   }
+  })
+ }
+ function playTraining(delay=0){
+  const plan=training,i=plan.selected[plan.line],stage=plan.steps[plan.step];
+  clearTimeout(pending);audio.pause();held=false;waiting=delay>0;lastPaint='';
+  focus=makeFocus(i,'drill',i);
+  speed.value=String(stage.rate);
+  const target=!players.mixer||stage.voice===100?'mix':stage.voice===0?'backing':'mixer';
+  if(target==='mixer')Sound.mix(stage.voice,100);
+  chooseTrack(target);
+  if(track!==target){stopDrill();toast('混音不可用，请检查音频设备。');return}
+  jump(focus.a);
+  if(waiting){
+   pending=setTimeout(()=>{
+    if(plan!==training||!waiting)return;
+    waiting=false;play()
+   },delay*1000)
+  }else play()
+ }
+ function advanceTraining(){
+  const plan=training,stage=plan.steps[plan.step];
+  if(++plan.repeat>=stage.times){
+   plan.repeat=0;
+   if(++plan.step===plan.steps.length){plan.step=0;plan.line++}
+  }
+  if(plan.line===plan.selected.length){
+   const i=plan.selected.at(-1),r=rows()[i];
+   stopDrill();
+   if(plan.record)Recording.open({a:r.a,b:practiceEnd(r),label:'第 '+number(i)+' 句',text:plain(r),i});
+   else toast('已完成 '+plan.selected.length+' 句跟唱，已恢复原播放设置。');
+   return
+  }
+  playTraining(stage.gap)
+ }
+ function skipTraining(dir){
+  if(!training)return;
+  const line=training.line+dir;
+  if(line<0||line>=training.selected.length)return;
+  Object.assign(training,{line,step:0,repeat:0});playTraining()
+ }
  function render(){
   const area=$('songLines');area.replaceChildren();items=[];lastPaint='';index=-1;
   $('showTranslation').parentElement.hidden=!rows().some(r=>r.translation);
@@ -230,7 +328,7 @@ const Practice=(()=>{
   $('noLines').hidden=!!rows().length;area.hidden=!rows().length;
   $('counter').textContent='';$('practiceState').textContent='';
   $('export').hidden=!d.hasPitch&&!d.hasStems&&!rows().length;
-  $('addText').textContent=rows().length?'管理歌词':'导入歌词';
+  $('addText').querySelector('span').textContent=rows().length?'管理歌词':'导入歌词';
   $('how').disabled=!rows().length;$('lineRepeat').disabled=!rows().length;
   $('lineRepeat').classList.remove('enabled');$('lineRepeat').innerHTML=icon('loop')+'单句循环';
   $('prevLine').disabled=$('nextLine').disabled=true;
@@ -258,7 +356,7 @@ const Practice=(()=>{
     stamp.classList.add('review');stamp.title=reviewHint(r);
     tune.title+=' · '+stamp.title;tune.setAttribute('aria-label',tune.title)
    }
-   el.querySelector('.seq').onclick=body.onclick=()=>continuous(i);
+   el.querySelector('.seq').onclick=body.onclick=()=>playFrom(r.a);
    el.querySelector('.cycle').onclick=()=>repeat(i);
    el.querySelector('.single').onclick=()=>single(i);
    el.querySelector('.tune').onclick=()=>edit(i);
@@ -268,12 +366,14 @@ const Practice=(()=>{
  }
  function settings(){
   if(!active())return;
+  stopDrill();
   modal('练习设置','<div class="group"><label>开始句<select id="fromLine"></select></label><label>结束句<select id="untilLine"></select></label></div>'+
    '<div class="group"><label>提前进入<select id="padA"></select></label><label>延后结束<select id="padB"></select></label><label>循环间隔<select id="delay"></select></label></div>'+
    '<label class="rangeToggle"><input id="autoTrim" type="checkbox">自动跳过长间奏</label>'+
    '<p>仅影响逐句练习。'+(d.hasPitch?'末尾至少两秒没有持续人声时，保留约 0.35 秒余音。':'未分析音高时，按已标记的句尾跳过句间停顿。')+'手动练习结束点优先。</p>'+
    '<button id="playMany" class="green">循环选中歌词</button>'+
    (players.backing?'<button id="duet">交替跟唱 · 示范一次，伴奏一次</button>':'')+
+   '<button id="practiceDrill">逐句渐进跟唱</button><button id="practiceReview">集中复核歌词</button>'+
    '<button id="savePractice">仅保存设置</button><button id="whole">退出选段，连续播放</button><p>点击序号或日文可从那一句继续播放。↑ ↓ 切换上一句、下一句。橙点表示建议复核，点该行的 ••• 可以校时。</p>');
   $('autoTrim').checked=autoTrim;
   for(const id of ['fromLine','untilLine']){
@@ -303,6 +403,12 @@ const Practice=(()=>{
    $('modal').close();toast('已保存练习设置')
   };
   $('playMany').onclick=()=>start('loop');
+  $('practiceDrill').onclick=()=>{
+   const a=+$('fromLine').value,b=+$('untilLine').value;
+   if(b<a){$('untilLine').value=a;return}
+   storeOptions();drill(Array.from({length:b-a+1},(_,j)=>a+j))
+  };
+  $('practiceReview').onclick=()=>openReview();
   if($('duet'))$('duet').onclick=()=>start('duet');
   $('whole').onclick=()=>{$('modal').close();clear();play()}
  }
@@ -314,7 +420,7 @@ const Practice=(()=>{
   }catch{}
  }
 
- async function write(action,edited,i,next){
+ async function write(action,edited,i,next,review=null){
   if(saving)return;
   const before=doc,back=action==='undo',forward=action==='redo';
   const history=(back?undo:forward?redo:[]).at(-1);
@@ -338,20 +444,40 @@ const Practice=(()=>{
    if(filter!=='0'&&Array.from($('highFilter').options).some(o=>o.value===filter)){
     $('highFilter').value=filter;$('highFilter').onchange()
    }
-   if(reopen&&next!==null)edit(at,message);
+   if(reopen&&review!==null)openReview(at,message,review);
+   else if(reopen&&next!==null)edit(at,message);
    else{if(reopen)$('modal').close();toast(message)}
   }finally{saving=false}
  }
- function edit(i,message=''){
+ function endEditor(){
+  stopEditing=null;if(audio)audio.pause();clear()
+ }
+ function openReview(at=index,message='',only=true){
+  if(!rows().length)return toast('请先添加歌词。');
+  if(!inside(at))at=0;
+  stopEditing?.();audio.pause();clear();
+  stopEditing=Review.open({
+   rows:rows(),revision:doc.revision,at,message,only,
+   canUndo:!!undo.length,canRedo:!!redo.length,
+   save:(action,edited,next,pendingOnly)=>write(action,edited,at,next,pendingOnly),
+   preview:(i,a,b,finished)=>{
+    if(!isOn)show(true);
+    clear();focus={i,j:i,mode:'once',a,b,finished};jump(a);play()
+   },
+   edit:(i,pendingOnly)=>edit(i,'',pendingOnly),close:endEditor
+  })
+ }
+ function edit(i,message='',review=null){
   if(!inside(i))return;
   stopEditing?.();audio.pause();clear();
   stopEditing=Timing.open({
    i,rows:rows(),message,reviewHint:reviewHint(rows()[i]),canUndo:!!undo.length,canRedo:!!redo.length,
    estimate:r=>practiceEnd(r,true),
-   save:(action,edited,next)=>write(action,edited,i,next),
+   save:(action,edited,next)=>write(action,edited,i,next,next===null?review:null),
+   review:()=>openReview(i,'',review??true),
    preview:(a,b)=>{clear();focus={i,j:i,mode:'once',a,b};jump(a);play()},
    seek:t=>{audio.pause();clear();jump(t)},
-   close:()=>{stopEditing=null;if(audio)audio.pause();clear()},
+   close:endEditor,
    watch:(a,b)=>{
     stopEditing?.();$('modal').close();show(false);$('zoom').value=b-a<7?'8':'16';changeView();select(a,b,true)
    }
@@ -372,27 +498,38 @@ const Practice=(()=>{
    a.href=url;a.download=d.name.replace(/\.[^.]+$/,'')+(bilingual?'.bilingual':'')+'.lrc';$('content').append(a);
    $('modal').addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
   }
-  link(false);if(rows().some(r=>r.translation))link(true)
+  link(false);if(rows().some(r=>r.translation))link(true);
+  WebLyrics.pdfButton($('content'),doc)
  }
- function add(file=null,method=null){
-  Tasks.options({song:{...d,hasLyrics:!!rows().length},lyrics:file,method:method||(d.hasStems&&d.mode==='fast'?'fast':'quality')})
+ function add(file=null,method=null,dictate=false){
+  Tasks.options({song:{...d,hasLyrics:!!rows().length,origin:doc.origin,expected:doc.revision||''},lyrics:file,dictate,
+   method:method||(d.hasStems&&d.mode==='fast'?'fast':'quality')})
  }
  async function submit(file,queued=false,method='quality'){
   if(busy)return;
-  const kind=file?file.name.split('.').pop().toLowerCase():'auto';
+  const structured=['web','manual'].includes(file?.kind);
+  const kind=structured?file.kind:file?file.name.split('.').pop().toLowerCase():'auto';
   $('modal').close();
-  if(!['pdf','txt','lrc','auto'].includes(kind)||file?.size>12*1024**2)return notice('请选择 12 MB 以内的 PDF、TXT 或 LRC。');
-  if(rows().length&&queued)return add(file,method);
+  if(!structured&&!['pdf','txt','lrc','auto'].includes(kind)||file?.size>12*1024**2)return notice('请选择 12 MB 以内的 PDF、TXT 或 LRC。');
+  if(rows().length&&queued)return add(file,method,!file);
+  const body=structured?JSON.stringify({...file,expected:file.expected??doc.revision??''}):file;
+  Tasks.remember(file,method,{id:d.id});
   busy=true;lastId='';notice();$('progress').hidden=false;$('working').textContent='读取歌词';$('meter').value=0;
   clearTimeout(pollTimer);
   try{
-   const res=await fetch('/lyrics/'+d.id+'?kind='+kind+'&method='+method,{method:'POST',headers:{'X-VocalScope':'1'},body:file});
-   if(!res.ok)throw Error((await res.json()).message);
-   await statusCheck(true)
-  }catch(e){busy=false;notice(e.message);$('progress').hidden=true}
+   const res=await fetch('/lyrics/'+d.id+'?kind='+kind+'&method='+method,{method:'POST',headers:{'X-VocalScope':'1'},body});
+   if(res.status===409&&!structured){
+    busy=false;$('progress').hidden=true;
+    Tasks.finish();
+    add(file,method,!file);
+    $('taskSummary').textContent='当前任务尚未结束，已保留选择。请在任务完成后重试。'
+   }else if(!res.ok)throw Error((await res.json()).message);
+   else await statusCheck(true)
+  }catch(e){busy=false;Tasks.finish(e.message);$('progress').hidden=true}
   clearTimeout(pollTimer);pollTimer=setTimeout(poll,800)
  }
  function setup(){
+  Drill.setup({stop:stopDrill,next:()=>skipTraining(1)});
   $('highFilter').insertAdjacentHTML('beforebegin','<label class="rangeToggle" hidden><input id="showTranslation" type="checkbox">译文</label>');
   $('showTranslation').checked=localStorage.getItem('uta-translation')!=='0';
   $('showTranslation').onchange=()=>{
@@ -405,6 +542,7 @@ const Practice=(()=>{
   $('lineRepeat').onclick=()=>{if(focus&&focus.mode!=='once')clear();else repeat(index)};
   $('follow').onclick=()=>setFollow(follow==='auto'?'off':'auto');
   const area=$('songLines');
+  new ResizeObserver(()=>{if(area.clientHeight)scrollToLine(false)}).observe(area);
   area.addEventListener('wheel',e=>{if(e.deltaY&&!e.ctrlKey)browse()},{passive:true});
   area.addEventListener('touchmove',browse,{passive:true});
   area.addEventListener('scroll',scheduleFollow);
@@ -423,5 +561,7 @@ const Practice=(()=>{
   $('smaller').onclick=()=>font(-2);$('larger').onclick=()=>font(2);
   readOptions()
  }
- return {get active(){return !!active()},setup,reset,load,icons,finish,resume,seek,clear,sync,next,submit,add,exportButton,cancelWait,scrollToLine,snapshot,restore}
+ return {get active(){return !!active()},get editing(){return !!stopEditing},get drilling(){return !!training||!!closePlan},
+  rows,openReview,segment,playFrom,drill,stopDrill,beforeDrill:()=>training?.before,
+  setup,reset,load,icons,finish,resume,seek,clear,sync,next,submit,add,exportButton,cancelWait,scrollToLine,snapshot,restore}
 })();

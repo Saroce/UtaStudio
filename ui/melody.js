@@ -1,6 +1,8 @@
 'use strict';
 const Melody=(()=>{
  let rows=[],items=[],ranges=[],current=()=>-1,detail=null;
+ // Draw, seek and position the playhead against the same time axis.
+ const plotLeft=38,plotWidth=graph=>Math.max(1,graph.clientWidth-plotLeft-10);
  function reset(){rows=[];items=[];ranges=[];current=()=>-1;detail=null}
  function setup(){
   const toggle=$('showRanges');
@@ -97,18 +99,15 @@ const Melody=(()=>{
   if(same)return;
   const box=document.createElement('div');
   box.className='melodyDetail';
-  box.innerHTML='<div class="graph"><canvas aria-label="本句人声音高曲线，点击试听音名"></canvas><i hidden></i></div>'+
-   '<div class="graphFooter"><span>点曲线听参考音 · 橙色待复核</span><div></div></div>';
+  box.innerHTML='<div class="graph"><canvas aria-label="本句人声音高曲线，点击从对应位置连续播放"></canvas><i hidden></i></div>'+
+   '<div class="graphFooter"><span>点图从该处播放 · 点音名听参考音 · 橙色待复核</span><div></div></div>';
   items[i].append(box);
   items[i].querySelector('.lineRange').setAttribute('aria-expanded','true');
   const graph=box.querySelector('canvas'),cursor=box.querySelector('i'),buttons=box.querySelector('.graphFooter div');
   detail={i,box,graph,cursor,buttons};
   graph.onclick=e=>{
-   const {a,b}=rows[i],t=Math.round(100*(a+(b-a)*clamp((e.offsetX-38)/(graph.clientWidth-48),0,1)));
-   for(let j=0;j<=8;j++)for(const k of [t-j,t+j]){
-    if(k>=a*100&&k<b*100&&d.curve[k])return hear(Math.round(d.curve[k]))
-   }
-   toast('这里没有清晰的歌声，请点击有颜色的曲线。')
+   const {a,b}=rows[i],fraction=clamp((e.offsetX-plotLeft)/plotWidth(graph),0,1);
+   Practice.playFrom(a+(b-a)*fraction)
   };
   drawGraph();sync(pos(),current());
   const area=$('songLines'),diff=box.getBoundingClientRect().bottom-area.getBoundingClientRect().bottom;
@@ -122,15 +121,15 @@ const Melody=(()=>{
   const {graph,i,buttons}=detail,r=rows[i],range=ranges[i];
   const start=Math.round(r.a*100),end=Math.round(r.b*100);
   const values=d.curve.slice(start,end).filter(Boolean);
-  const g=canvas(graph),w=graph.clientWidth,h=graph.clientHeight;
+  const g=canvas(graph),width=plotWidth(graph),h=graph.clientHeight;
   buttons.replaceChildren();
   if(!values.length){g.fillStyle='#99a4b5';g.fillText('本句未检出清晰的音高',16,h/2);return}
   let low=Math.floor(Math.min(...values)),high=Math.ceil(Math.max(...values));
   if(high-low<5){low-=2;high+=3}
-  const x=k=>38+(w-48)*(k-start)/(end-start),y=m=>13+(h-26)*(high-m)/(high-low);
+  const x=k=>plotLeft+width*(k-start)/(end-start),y=m=>13+(h-26)*(high-m)/(high-low);
   g.font='12px Consolas,monospace';g.textAlign='right';g.textBaseline='middle';
   for(let m=low;m<=high;m+=Math.max(1,Math.ceil((high-low)*17/(h-26)))){
-   g.fillStyle='#2b393f';g.fillRect(38,y(m),w-48,1);
+   g.fillStyle='#2b393f';g.fillRect(plotLeft,y(m),width,1);
    g.fillStyle='#adbfcc';g.fillText(note(m),32,y(m))
   }
   g.lineCap='round';g.lineWidth=2.5;
@@ -155,7 +154,7 @@ const Melody=(()=>{
   if(!detail)return;
   const {a,b}=rows[detail.i],cursor=detail.cursor;
   cursor.hidden=t<a||t>=b;
-  if(!cursor.hidden)cursor.style.left=(38+(detail.graph.clientWidth-48)*(t-a)/(b-a))+'px'
+  if(!cursor.hidden)cursor.style.left=(plotLeft+plotWidth(detail.graph)*(t-a)/(b-a))+'px'
  }
  window.addEventListener('resize',drawGraph);
  return {setup,load,refresh,reset,sync,navigation,drawGraph}

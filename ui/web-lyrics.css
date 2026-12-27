@@ -1,0 +1,36 @@
+#modal.tasks:has(#sourcePanel:not([hidden])){width:636px}
+.lyricSources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:#151a20;border-radius:10px;padding:4px}
+#lyricOptions .lyricSources button,#sourcePanel button,#sourcePanel a{padding:6px 10px;color:#b6c3d1;border:1px solid transparent;font-weight:500;text-align:center;background:transparent;font-size:13px;width:auto;white-space:nowrap}
+#lyricOptions .lyricSources button[aria-pressed=true]{color:var(--mint);background:#203d35;border-color:#305548}
+#lyricOptions .lyricSources button:hover,#sourcePanel button:hover{background:#2a343e;color:white}
+#sourcePanel{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#urlSection,#sourceResult,#sourceEditor{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.urlActions,#readingOptions,#sourcePanel label{display:flex;gap:8px;align-items:center;font-size:13px}
+.urlActions>i{flex:1}
+#readingOptions,.pdfActions{flex-wrap:wrap;gap:8px 20px}
+#sourcePanel input:not([type=checkbox]),#sourcePanel textarea{min-width:0;background:#11171e;border:1px solid #424e5d;padding:9px 11px;border-radius:7px;font-size:14px;color:var(--text);width:100%}
+#sourcePanel textarea{resize:vertical;line-height:1.7;font-family:"Yu Gothic","Microsoft Yahei",sans-serif}
+#sourcePanel :is(input,textarea):focus{outline:1px solid var(--mint);outline-offset:1px}
+#sourcePanel #fetchLyrics,#sourcePanel #applyDraft{color:var(--mint);background:#203d35;border-color:#38624f;min-height:40px;padding-inline:16px}
+#sourcePanel #editDraft,#sourcePanel #previewPdf{background:#222d36;border-color:#425362;color:#dde7f5}
+#sourcePanel #songSearch{font-size:12px;color:var(--mint);padding:0}
+#sourcePanel #songSearch:hover{text-decoration:underline}
+#sourcePanel p{font-size:12px;overflow-wrap:anywhere}
+#sourcePanel #sourceNotice:not(.gold),#sourceCount{color:var(--mint)}
+#draftMeta{display:grid;grid-template-columns:1.2fr 1fr;gap:8px}
+#draftLines{background:#13191f;border:1px solid #323d48;border-radius:9px;padding:10px 12px 12px;overflow:auto;max-height:clamp(130px,25vh,275px);overscroll-behavior:contain;scrollbar-width:thin}
+#draftLines>div{align-items:baseline;display:flex;gap:10px;font:17px/1.75 "Yu Gothic","Meiryo",sans-serif;overflow-wrap:anywhere;white-space:pre-wrap}
+#draftLines .stanza{margin-top:10px;border-top:1px dashed #313c46;padding-top:10px}
+#draftLines>div>span{color:#8195aa;font:12px Consolas;min-width:21px}
+#draftLines rt{font-size:.58em;color:#a6d8c4}
+#sourcePanel #allowReplaceRow{color:var(--gold)}
+#sourcePanel #allowReplaceRow input{flex:none}
+@media(max-width:570px){
+ #lyricOptions .lyricSources button{padding:6px 1px;font-size:12px}
+ #sourcePanel #fetchLyrics{padding-inline:9px;font-size:12px}
+ #sourcePanel .urlActions{gap:5px}
+ #sourcePanel #lyricUrl{font-size:13px;padding-inline:7px}
+ #draftLines{padding:9px}
+ #draftLines>div{font-size:16px;gap:6px}
+ #readingOptions,.pdfActions{gap:7px 12px}
+}

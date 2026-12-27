@@ -1,0 +1,23 @@
+#modal:has(#shortcutEditor){width:720px;max-width:95vw;max-height:94dvh}
+#shortcutEditor{display:grid;gap:12px;min-width:0}
+#shortcutActions{max-height:min(52dvh,530px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#485865 transparent;border-block:1px solid var(--edge);padding:0 10px 14px 2px}
+#shortcutActions h3{margin:12px 0 6px;font-size:13px;color:var(--mint)}
+#shortcutActions section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 22px}
+.shortcutPair{display:grid;align-items:center;gap:5px;grid-template-columns:minmax(0,1fr) 116px 26px}
+.shortcutPair span{font-size:13px}
+.shortcutPair button{padding:4px 5px;min-height:32px;font-size:13px;border-radius:7px}
+.shortcutPair [data-bind]{font:600 13px/1.25 Consolas,'Microsoft YaHei',monospace;background:#11161c}
+.shortcutPair [data-bind].empty{color:var(--muted);font-weight:400}
+.shortcutPair [data-bind]:hover{border-color:#608c83}
+.shortcutPair [aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#203d35}
+.shortcutPair button[data-clear]{color:var(--muted);font-size:17px;line-height:1}
+.shortcutPair button[data-clear]:disabled{visibility:hidden}
+.shortcutStatus{min-height:30px;justify-content:space-between}
+.shortcutStatus button{padding:4px 12px;font-size:13px}
+.shortcutFooter{flex-wrap:wrap}
+@media(max-width:690px){
+ #shortcutActions section>div{grid-template-columns:1fr}
+ #modal:has(#shortcutEditor){padding:15px}
+ .shortcutPair{grid-template-columns:minmax(0,1fr) 108px 30px}
+ .shortcutFooter button{padding:6px 10px}
+}

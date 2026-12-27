@@ -33,6 +33,9 @@ def chars(o):
 def pair(base,ruby):
     raw=''.join(c[4] for c in base)
     if not ruby:return auto(raw)
+    # NFKC may expand one printed glyph (e.g. ㍿) to several characters.
+    # Regex offsets must still point at that glyph's original bounds.
+    if len(base)!=len(raw):base=[c for c in base for _ in c[4]]
     candidates=list(re.finditer(KANJI+r'+|[ァ-ヺー]+|[A-Za-z0-9]+|[≒∞]',raw))
     groups=[]
     for c in ruby:
@@ -45,6 +48,9 @@ def pair(base,ruby):
         if not candidates:break
         def distance(m):
             l=base[m.start()][0];r=base[m.end()-1][1]
+            # Adjacent annotated words can form a single long kanji run.
+            # A label inside that run belongs to it even near either end.
+            if l<=x<=r:return 0
             return max(l-x,x-r,0)+abs((l+r)/2-x)*.28
         m=min(candidates,key=distance)
         if distance(m)<base[0][3]*.78:mp[m.start()]=(m.end(),mp.get(m.start(),(0,''))[1]+''.join(c[4] for c in group))
@@ -58,6 +64,9 @@ def pair(base,ruby):
             parts+=auto(raw[i:j]) if re.search(KANJI,raw[i:j]) else [[raw[i:j],'']]
             i=j
     return parts
+
+def _above(size,y,s,ry):
+    return .33*size<=s<=.79*size and .48*size<=ry-y<=1.22*size
 
 def pdf_lines(data):
     pages=[]
@@ -73,6 +82,16 @@ def pdf_lines(data):
         for (size,y),row in rows.items():
             if re.search('[ぁ-ヿ]', ''.join(c[4] for c in row)):sizes[size]+=len(row)
     if not sizes:raise ValueError('未找到日文文本层，请导入带文字的歌词 PDF、TXT 或 LRC。')
+    # A sheet of kanji-only words may have kana solely in the ruby layer.
+    # Prefer the larger text only when the labels sit directly above it.
+    if len(sizes)==1:
+        small=next(iter(sizes))
+        for rows in pages:
+            for (size,y),row in rows.items():
+                if size<=small or not re.search(KANJI,''.join(c[4] for c in row)):continue
+                for (s,ry),label in rows.items():
+                    if s==small and _above(size,y,s,ry) and re.search('[ぁ-ヿ]',''.join(c[4] for c in label)):
+                        sizes[size]+=len(label)
     common=max(sizes.values())
     body=max(k for k,v in sizes.items() if v>=common*.30)
     out=[]
@@ -81,7 +100,7 @@ def pdf_lines(data):
             if size!=body:continue
             base=sorted(rows[size,y],key=lambda c:c[0])
             if not re.search('[ぁ-ヿ一-鿿a-zA-Z]', ''.join(c[4] for c in base)):continue
-            rub=[c for (s,ry),row in rows.items() if .33*size<=s<=.79*size and .48*size<=ry-y<=1.22*size for c in row]
+            rub=[c for (s,ry),row in rows.items() if _above(size,y,s,ry) for c in row]
             out.append(pair(base,sorted(rub,key=lambda c:c[0])))
     return out
 

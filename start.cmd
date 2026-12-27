@@ -7,14 +7,16 @@ if not exist ".venv\Scripts\python.exe" (
     py -3.12 -m venv .venv
     if errorlevel 1 goto fail
 )
-if not exist ".venv\ready" (
-    echo 首次运行需联网安装依赖，模型另行按需下载。
+if exist ".venv\ready" if exist ".venv\Lib\site-packages\fontTools\__init__.py" goto ready
+(
+    echo 首次运行或组件更新需联网安装依赖，模型另行按需下载。
     ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
     if errorlevel 1 goto fail
-    ".venv\Scripts\python.exe" -X utf8 -c "import demand, lyrics, engine, ctranslate2, tokenizers"
+    ".venv\Scripts\python.exe" -X utf8 -c "import demand, lyrics, engine, ctranslate2, tokenizers, fontTools, web_import, lyric_pdf"
     if errorlevel 1 goto fail
     echo ok>".venv\ready"
 )
+:ready
 if "%~1"=="--setup" exit /b 0
 start "" ".venv\Scripts\pythonw.exe" -X utf8 server.py
 exit /b 0

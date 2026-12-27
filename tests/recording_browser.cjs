@@ -33,7 +33,8 @@ with tempfile.TemporaryDirectory() as temp:
     sf.write(folder/'backing.flac',stereo*.5,44100)
     data=features.read(folder/'data.json')
     curve=np.full(600,69.)
-    notes=pitch.segments(curve,np.zeros(600),np.full(600,440.),folder)
+    curve[480:520]=0  # Gap in the pitch analysis of the second line.
+    notes=pitch.segments(curve,np.zeros(600),np.where(curve,440.,0.),folder)
     data.update(curve=curve.tolist(),notes=notes,flags=[0]*600)
     features.dump(folder/'data.json',data)
     with server.LocalServer((server.HOST,0),server.Handler) as http:
@@ -62,6 +63,48 @@ with tempfile.TemporaryDirectory() as temp:
    }
   });
   await p.goto(base);
+  await p.waitForSelector('.recordLine');
+  // The first lyric spans 0.50–2.50 s. The note previews A4 without seeking,
+  // while a click 75% across the plot should leave the loop and play from 2 s.
+  await p.check('#showRanges');await p.locator('.lineRange').first().click();
+  await p.locator('.graphFooter button').first().click();
+  assert.match(await p.innerText('#toast'),/参考音\s*A4/);
+  assert.deepEqual(await p.evaluate(()=>[audio.paused,pos()]),[true,0]);
+  await p.locator('.phrase .cycle').first().click();
+  await p.waitForFunction(()=>!audio.paused&&$('lineRepeat').classList.contains('enabled'));
+  await p.click('#play');await p.waitForFunction(()=>audio.paused);
+  const graph=p.locator('.melodyDetail canvas');
+  const position=await graph.evaluate(el=>{
+   audio.addEventListener('play',()=>{window.graphStart=pos()},{once:true});
+   return {x:38+(el.clientWidth-48)*.75,y:13+(el.clientHeight-26)*.6}
+  });
+  await graph.click({position});
+  await p.waitForFunction(()=>window.graphStart!==undefined&&!audio.paused);
+  assert.ok(Math.abs(await p.evaluate(()=>window.graphStart)-2)<.04);
+  assert.equal(await p.locator('#lineRepeat.enabled,.phrase.repeating').count(),0);
+  await p.waitForFunction(()=>!audio.paused&&pos()>2.65);
+  // The second line spans 4–6 s. Its unvoiced middle is still seekable.
+  await p.locator('.lineRange').last().click();
+  const gap=await graph.evaluate(el=>{
+   audio.addEventListener('seeking',()=>{window.graphSeek=pos()},{once:true});
+   return {x:38+(el.clientWidth-48)*.5,y:el.clientHeight/2}
+  });
+  await graph.click({position:gap});
+  await p.waitForFunction(()=>window.graphSeek!==undefined&&!audio.paused);
+  assert.ok(Math.abs(await p.evaluate(()=>window.graphSeek)-5)<.04);
+  await p.evaluate(()=>{audio.pause();jump(0);delete window.graphStart;delete window.graphSeek;$('toast').hidden=true});
+  await p.uncheck('#showRanges');
+  // A v1 database has an audio store only, with no summary index.
+  await p.evaluate(()=>new Promise((resolve,reject)=>{
+   const req=indexedDB.open('uta-voice',1);
+   req.onupgradeneeded=()=>{
+    const table=req.result.createObjectStore('takes',{keyPath:'id'});
+    table.createIndex('song','song');
+    table.put({id:100,song:d.songId||d.id,label:'旧录音',kept:true,rate:1,key:0,a:.5,b:2.5,lead:0,
+     blob:Capture.wav(new Float32Array(32000)),result:{curve:Array(200).fill(70),flags:Array(200).fill(0)}})
+   };
+   req.onerror=()=>reject(req.error);req.onsuccess=()=>{req.result.close();resolve()}
+  }));
   const text=id=>p.locator('#'+id).innerText();
   const open=()=>p.locator('.recordLine').first().click();
   const click=id=>p.click('#'+id);
@@ -74,6 +117,16 @@ with tempfile.TemporaryDirectory() as temp:
   };
   await open();
   assert.equal(await p.evaluate(()=>!!window.micStream),false);
+  await p.waitForFunction(()=>document.querySelector('#takeHistory').options.length===2);
+  await p.selectOption('#takeHistory','100');
+  await p.waitForFunction(()=>document.querySelector('#takeKeep').textContent==='保存报告');
+  await click('takeKeep');await p.waitForFunction(()=>document.querySelector('#takeKeep').textContent==='已保留');
+  await click('takeClose');await p.reload();await click('weakLines');await p.waitForSelector('.reportLine.weak');
+  await click('allWeak');await p.selectOption('#takeHistory','100');
+  await p.waitForSelector('#takeMetrics:not([hidden])');
+  await click('takeDelete');await click('takeDelete');
+  await p.waitForFunction(()=>document.querySelector('#takeHistory').options.length===1);
+  await click('takeClose');await open();
   await run();
   const metrics=()=>p.evaluate(()=>Array.from(document.querySelectorAll('#takeMetrics strong'),b=>b.innerText));
   assert.ok(parseInt((await metrics())[0])<5);
@@ -96,7 +149,9 @@ with tempfile.TemporaryDirectory() as temp:
   await click('takeClose');
   await p.reload();await open();
   await p.waitForFunction(()=>document.querySelector('#takeHistory').options.length===2);
-  await p.selectOption('#takeHistory',{index:1});assert.equal((await metrics())[2],'A4');
+  await p.selectOption('#takeHistory',{index:1});
+  await p.waitForSelector('#takeMetrics:not([hidden])');
+  assert.equal((await metrics())[2],'A4');
   await click('takeClose');
   await p.selectOption('#speed','0.8');
   await click('lower');await p.waitForFunction(()=>document.querySelector('#keyValue').textContent==='−1');

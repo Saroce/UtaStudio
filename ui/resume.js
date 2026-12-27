@@ -18,6 +18,7 @@ const Rehearsal=(()=>{
    practice:document.body.classList.contains('practicing'),
    settings:Practice.snapshot(),region,loop
   };
+  Object.assign(state,Practice.beforeDrill()||{});
   try{localStorage.setItem(key(),JSON.stringify(state));dirty=false}catch{}
  }
  function leave(){

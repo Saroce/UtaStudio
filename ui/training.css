@@ -1,0 +1,80 @@
+#takeDialog{width:min(964px,96vw)}
+#takeDialog #takeText rt{font-size:.57em;color:#bccfdf}
+#takeDialog.taking :is(#takeImportPanel,#takeSpans,#takeMetrics,#takeExtra,#takeReport,.takeListen,.takeUtility,.takeAdjust){display:none}
+#takeDialog.taking #takeText{display:block;min-height:2em;color:var(--mint)}
+#takeDialog.bookMode :is(.takeChart,#takeSpans,#takeAdjust,#takeHint,#takeStart,#takeGuide,.takeUtility button:not(#allWeak),.takeListen button:not(#takeStop),#takeImportPanel,#confirmPulse){display:none}
+#takeDialog.bookMode :is(.takeControls label,.takeSelection,.takeHint,#calibrationValue){display:none}
+#takeDialog.bookMode .takeControls:has(#takeState:empty):has(#takeCancel[hidden]),#takeDialog.bookMode .takeListen:has(#takeStop[hidden]){display:none}
+#takeDialog.bookMode .takeUtility{justify-content:flex-end}
+#takeDialog.bookMode #takeText:empty{display:none}
+#takeDialog.bookMode{width:min(730px,96vw)}
+#takeDialog.taking :is(#jumpReport,.takeHint,.takeLegend,#takeHistory,#confirmPulse){display:none}
+#takeDialog.taking .takeControls{position:sticky;bottom:0;z-index:2;margin:10px 0 0}
+#takeDialog.taking #takePlot{margin:0}
+#takeDialog.taking .takeChart:has(#vsRecording){padding:0;border:0}
+#takeReport{scroll-margin-top:60px}
+#takeDialog #jumpReport{color:var(--mint);background:#1d342e;border-color:#365548}
+#takeDialog.bookMode .reportList{max-height:48vh}
+#takeDialog .takeTop{position:sticky;top:-20px;background:var(--panel);z-index:3;padding-top:10px}
+#takeExtra{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding-top:10px;color:#9eaec1;font-size:12px}
+#takeExtra strong{display:block;font-size:14px;color:#dce6f1;font-weight:550}
+#takeImportPanel,#confirmPulse{padding:12px;background:#202a32;border-radius:10px;margin:10px 0}
+#fileOffset{width:88px;background:#11181d;border:1px solid #37454e;border-radius:6px;padding:5px}
+#takeDialog .takeUtility{margin:8px 0}
+#takeDialog .takeUtility button,#takeReport button,#batchPanel button{font-size:13px;padding:5px 9px}
+#calibrationValue,#batchPanel small,#takeReport small,#takeReport p,#confirmPulse p{color:var(--muted);font-size:12px;line-height:1.7}
+#startPulse{margin-top:8px}
+#takeReport{border-block:1px solid #34414a;padding:12px 0;margin:10px 0}
+#takeReport .reportTools strong{margin-right:auto}
+#takeReport .reportTrain{background:#1e3830;color:var(--mint);border-color:#375548}
+.reportList,#queueRows,#queueFiles{max-height:32vh;overflow:auto;margin:6px 0;overscroll-behavior:contain}
+.reportLine,.jobRow{display:flex;align-items:center;gap:9px;border-top:1px solid #303941;padding:9px 0}
+.reportLine>div,.jobRow>div{flex:1;min-width:0}
+.reportLine b,.jobRow b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-weight:500}
+#takeReport .weak small,#batchPanel .gold{color:var(--gold)}
+.reportLine small,.jobRow small{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#batchPanel .takeRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#batchPanel label,#batchPanel select,#queueSummary,#queueFiles{font-size:13px}
+#queueSummary{margin-right:auto;color:var(--mint)}
+dialog:has(#batchPanel){width:650px;max-width:95vw;max-height:94dvh;scrollbar-width:thin}
+#content:has(#batchPanel){grid-template-columns:minmax(0,1fr)}
+#batchPanel #queueFiles{overflow-wrap:anywhere;max-height:25vh;color:#b8c7d6;scrollbar-width:thin}
+#batchPanel #queueFiles:has(.batchWeb:not([hidden])){max-height:42vh}
+.batchSong{padding:6px 0}
+.batchSong+.batchSong{border-top:1px solid #303941}
+.batchPair,.batchAddress{display:flex;align-items:center;gap:8px}
+.batchPair span,.batchAddress input{min-width:0;flex:1}
+.batchPair [aria-expanded=true],#batchPanel #batchPending,#batchPanel .batchReview small{color:var(--gold)}
+.batchAddress{margin:8px 0 3px}
+.batchAddress input{background:#11181d;border:1px solid #37454e;border-radius:7px;padding:6px 9px;color:var(--text)}
+.batchReview{margin:6px 0;padding:10px 12px;border-radius:9px;background:#202a32}
+.batchReview strong,.batchReview small{display:block}
+.batchReview strong,.batchLines rt{color:var(--mint)}
+.batchLines{max-height:14vh;overflow:auto;margin:7px 0;line-height:2.25;color:var(--text);scrollbar-width:thin}
+.batchLines .stanza:not(:first-child){margin-top:8px}
+.batchLines rt{font-size:.66em}
+#batchPanel .batchAccept{margin-left:auto}
+#queueDraft{border-block:1px solid #37414a;padding:5px 0 9px}
+#enqueue{margin-left:auto}
+#batchPanel #queueRows button{margin:0}
+#queueRows progress{display:block;height:5px;width:100%;accent-color:var(--mint)}
+#batchPanel select{max-width:100%;padding:5px 8px}
+#batchPanel p{font-size:12px;line-height:1.6}
+#batchPanel label{display:flex;align-items:center}
+#batchPanel input{accent-color:var(--mint)}
+@media(max-width:820px){
+ #takeExtra{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ dialog:has(#batchPanel){padding:14px}
+ #batchPanel #queueFiles:has(.batchWeb:not([hidden])){max-height:50vh}
+ #takeDialog .takeTop{top:-12px}
+ #takeDialog.taking .takeControls label{display:none}
+ #takeDialog .takeTop h2{font-size:16px}
+ #takeDialog .takeTop{gap:6px}
+ #takeDialog .reportLine,#batchPanel .jobRow{gap:5px;flex-wrap:wrap}
+ #takeDialog .reportLine>div{flex-basis:100%}
+ #takeDialog .reportLine button{flex:1}
+ #takeDialog .reportTools strong{width:100%}
+ #takeDialog button,#batchPanel button{padding:5px 7px;font-size:12px}
+}

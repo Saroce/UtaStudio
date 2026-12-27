@@ -1,5 +1,6 @@
 import sys,os,json,re,time,threading,webbrowser,logging,tempfile,shutil,hashlib
 import catalog
+from import_queue import ImportQueue
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,quote
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -17,19 +18,49 @@ lock=threading.Lock()
 stop=threading.Event()
 last=time.monotonic()
 busy=threading.Lock()
+imports=ImportQueue()
+preview_slots = threading.BoundedSemaphore(4)
+pdf_slot = threading.BoundedSemaphore(1)
+
+class QueueSlot:
+    """Leave time for the next foreground request without holding a lock
+    for a tab that may already have been closed. Only queue workers use this.
+    """
+    def __init__(self, mutex):
+        self._mutex = mutex
+        self._until = 0.
+
+    def defer(self, seconds):
+        # Called by the foreground worker while it owns the same mutex.
+        self._until = time.monotonic() + seconds
+
+    def acquire(self, blocking=False):
+        if not self._mutex.acquire(blocking):
+            return False
+        if time.monotonic() < self._until:
+            self._mutex.release()
+            return False
+        return True
+
+    def release(self):
+        self._mutex.release()
+
+queue_slot = QueueSlot(busy)
 
 def update(**kwargs):
     with lock:state.update(kwargs)
 def progress(p,msg):
     if stop.is_set():raise InterruptedError
     update(progress=round(p,1),message=msg)
-def worker(src,name,mode,ids,pitch=True,existing=None):
+def worker(src,name,mode,ids,pitch=True,existing=None,with_lyrics=False):
     try:
         import demand
         if existing:
             uid=demand.append(LIB,existing,mode,progress,pitch)
         else:
             uid=demand.add(LIB,src,name,mode,ids,progress,pitch)
+        if with_lyrics:
+            queue_slot.defer(10)
         update(status='done',progress=100,message='已完成',id=uid)
     except InterruptedError:update(status='idle',message='已取消')
     except ValueError as e:update(status='error',message=str(e))
@@ -69,6 +100,10 @@ class Handler(BaseHTTPRequestHandler):
             raw=self.rfile.read(size)
             if len(raw)!=size:raise ValueError('录音传输不完整。')
             result=analyze(raw)
+            if self.headers.get('X-More-Parts')=='1':
+                queue_slot.defer(5)
+            else:
+                queue_slot.defer(0)
         except ValueError as e:
             return self.data({'message':str(e)},400)
         except Exception:
@@ -78,29 +113,87 @@ class Handler(BaseHTTPRequestHandler):
             busy.release()
         self.data(result)
 
+    def lyric_tool(self, action):
+        # Preview, reading correction and PDF export never modify a library.
+        slot = pdf_slot if action == 'pdf' else preview_slots
+        if not slot.acquire(False):
+            return self.data({'message':'当前请求较多，请稍后重试。'}, 429)
+        try:
+            import web_import
+            self.connection.settimeout(20)
+            size = int(self.headers.get('Content-Length') or 0)
+            if not 0 < size <= (16384 if action == 'preview' else 12*1024**2):
+                raise ValueError('请求内容为空或过长。')
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError('歌词请求无效。')
+            if action != 'pdf':
+                return self.data(web_import.preview(body, fetch_page=action=='preview'))
+            import lyric_pdf
+            if 'id' in body:
+                uid = body['id']
+                if not isinstance(uid, str) or not re.fullmatch('[a-f0-9]{24}', uid) or not catalog.visible(LIB/uid):
+                    raise ValueError('歌曲已移除，请重新打开曲库。')
+                folder = LIB/uid
+                path = catalog.lyric_file(folder)
+                if not path.is_file():
+                    raise ValueError('请先导入歌词。')
+                doc = json.loads(path.read_text('utf8'))
+                if body.get('revision') != doc.get('revision'):
+                    raise ValueError('歌词已变化，请刷新后重新导出。')
+                meta = doc.get('origin', {})
+                title = meta.get('title') or Path(json.loads((folder/'info.json').read_text('utf8'))['name']).stem
+                artist, rows = meta.get('artist', ''), doc['rows']
+            else:
+                page = web_import.validate(body, manual=not body.get('url'))
+                title, artist, rows = page['title'] or '歌詞', page['artist'], page['lines']
+            data = lyric_pdf.render(title, artist, rows)
+            self.headers_out(200,'application/pdf',len(data),{'Content-Disposition':'attachment; filename="lyrics.pdf"'})
+            self.wfile.write(data)
+        except ConnectionError:
+            return
+        except (ValueError, RuntimeError) as e:
+            return self.data({'message':str(e)},400)
+        except ModuleNotFoundError:
+            return self.data({'message':'缺少组件，请运行 start.cmd 更新本机依赖。'},500)
+        except Exception:
+            logging.exception('Lyric preview or PDF failed')
+            return self.data({'message':'无法处理歌词，请检查网址、网络、文字或本机日文字体。'},500)
+        finally:
+            slot.release()
+
     def lyric_post(self,uid,kind,method):
         folder=LIB/uid
         if not (folder/'info.json').exists():return self.send_error(404)
         n=int(self.headers.get('Content-Length') or 0)
-        if method not in ('quality','fast') or not 0<=n<=12*1024**2 or kind not in ('pdf','lrc','txt','auto','save'):
+        if method not in ('quality','fast') or not 0<=n<=12*1024**2 or kind not in ('pdf','lrc','txt','auto','save','realign','web','manual'):
             return self.data({'message':'仅支持 12 MB 以内的 PDF、LRC、TXT。'},400)
         if not busy.acquire(False):return self.data({'message':'请等待当前任务完成。'},409)
         try:
             if not catalog.visible(folder):raise ValueError('该版本已移除，请先恢复。')
             self.connection.settimeout(45)
             raw=self.rfile.read(n)
-            if kind=='save':
-                from lyrics import save
-                doc=save(folder,json.loads(raw))
+            if kind in ('web','manual'):
+                import lyrics
+                payload = json.loads(raw)
+                if not isinstance(payload,dict):
+                    raise ValueError('请先预览歌词。')
+                lyrics._check_version(folder, payload.get('expected'))
+            if kind in ('save','realign'):
+                import lyrics
+                body=json.loads(raw)
+                if not isinstance(body,dict):raise ValueError('歌词数据无效。')
+                doc=lyrics.save(folder,body) if kind=='save' else lyrics.realign(folder,body)
             else:
                 stop.clear()
+                queue_slot.defer(0)
                 update(status='running',job='lyrics',progress=0,name='歌词练习',message='准备歌词',id=uid)
                 threading.Thread(target=lyric_worker,args=(folder,kind,raw,method),daemon=True).start()
                 doc={'ok':True}
         except Exception as e:
             busy.release()
             return self.data({'message':str(e) if isinstance(e,ValueError) else '歌词保存失败'},400)
-        if kind=='save':busy.release()
+        if kind in ('save','realign'):busy.release()
         self.data(doc)
     def log_message(self,*a):pass
     def allowed(self):
@@ -116,12 +209,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
     def data(self,d,code=200):
         b=json.dumps(d,ensure_ascii=False).encode()
-        self.headers_out(code,'application/json; charset=utf-8',len(b))
-        self.wfile.write(b)
+        try:
+            self.headers_out(code,'application/json; charset=utf-8',len(b))
+            self.wfile.write(b)
+        except ConnectionError:
+            pass  # The user can close a preview before the response arrives.
     def do_POST(self):
         if not self.allowed() or self.headers.get('X-VocalScope')!='1':return self.send_error(403)
         url=urlsplit(self.path); q=parse_qs(url.query)
+        if url.path in ('/queue','/queue/add'):
+            try:
+                self.connection.settimeout(120)
+                length=int(self.headers.get('Content-Length') or 0)
+                if url.path=='/queue/add':
+                    result=imports.enqueue(LIB,queue_slot,self.rfile,{k:v[0] for k,v in q.items()},length)
+                else:
+                    if not 0<length<=1024:raise ValueError('任务请求无效。')
+                    body=json.loads(self.rfile.read(length))
+                    if not isinstance(body,dict):raise ValueError('任务请求无效。')
+                    result=imports.control(body)
+                return self.data(result)
+            except ValueError as exc:return self.data({'message':str(exc)},400)
+            except OSError:return self.data({'message':'暂存文件失败，请检查磁盘空间。'},400)
         if url.path=='/recording/analyze':return self.analyze_take()
+        if url.path in ('/lyrics/preview', '/lyrics/prepare', '/lyrics/pdf'):
+            return self.lyric_tool(url.path.rsplit('/',1)[-1])
         m=re.fullmatch(r'/lyrics/([a-f0-9]{24})',url.path)
         if m:return self.lyric_post(m[1],q.get('kind',[''])[0],q.get('method',['quality'])[0])
         m=re.fullmatch(r'/append/([a-f0-9]{24})',url.path)
@@ -185,7 +297,8 @@ class Handler(BaseHTTPRequestHandler):
                     busy.release()
                     return self.data({'message':str(e)},400)
                 mode='original'
-            threading.Thread(target=worker,args=(path,name,mode,ids,q.get('pitch',['1'])[0]!='0'),daemon=True).start()
+            threading.Thread(target=worker,args=(path,name,mode,ids,q.get('pitch',['1'])[0]!='0'),
+                             kwargs={'with_lyrics':q.get('lyrics')==['1']},daemon=True).start()
         except Exception:
             if path:path.unlink(missing_ok=True)
             busy.release()
@@ -202,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/status':
             with lock:d=dict(state)
             return self.data(dict(d,app='UtaStudio',libraryVersion=4))
+        if path=='/queue':return self.data(imports.snapshot())
         lyric=re.fullmatch(r'/lyrics/([a-f0-9]{24})',path)
         if lyric:
             if not catalog.visible(LIB/lyric[1]):return self.send_error(404)
@@ -219,7 +333,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.data(catalog.items(LIB,include_removed=u.query=='all=1'))
         virtual=None
         if path in ('/','/app.js','/style.css','/practice.js','/practice.css','/library.js','/library.css','/tasks.css','/tasks.js','/sound.js','/melody.js','/studio.css','/SignalsmithStretch.js',
-                    '/recording.js','/recording.css','/compare.js','/capture.js','/resume.js','/timing.js'):
+                    '/recording.js','/recording.css','/compare.js','/capture.js','/resume.js','/timing.js',
+                    '/shortcuts.js','/shortcuts.css','/batch.js','/review.js','/drill.js','/take-tools.js','/report.js',
+                    '/training.css','/live-pitch.js','/voice.js','/voice.css','/web-lyrics.js','/web-lyrics.css'):
             f=ROOT/'ui'/('index.html' if path=='/' else path[1:])
         else:
             m=re.fullmatch(r'/music/([a-f0-9]{24})/(cover|data\.json|(?:mix|vocals|backing|mixer)\.wav|(?:vocals|backing)\.flac|(?:pitch|notes)\.csv)',path)
@@ -319,7 +435,7 @@ def main():
         return
     if '--quiet' not in sys.argv:os.startfile(target)
     server.timeout=2
-    while time.monotonic()-last<300 or busy.locked():
+    while time.monotonic()-last<300 or busy.locked() or imports.active():
         server.handle_request()
         if busy.locked():last=time.monotonic()
     server.server_close()

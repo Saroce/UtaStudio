@@ -1,0 +1,69 @@
+/* Shared display for live singing, voice exercises and the recording overlay. */
+#voiceLive[aria-expanded=true]{color:var(--mint);background:#1d342e;border-color:#345448}
+#voiceDock,#voiceDialog{border:1px solid #35414a;background:var(--panel);border-radius:14px;color:var(--text)}
+#voiceDock{padding:11px 15px;margin-top:10px;position:sticky;top:4px;z-index:3;box-shadow:0 8px 24px #05090c55}
+#voiceDialog{width:min(690px,96vw);max-width:96vw;max-height:94dvh;padding:20px;overflow-y:auto}
+#voiceDialog>*,#voiceDock>*{margin:0}
+#voiceDialog>*+*{margin-top:14px}
+#voiceDock>*+*{margin-top:7px}
+#voiceDialog p,#voiceDock p{font-size:13px;line-height:1.55;color:#adbacc}
+#voiceDialog #vsTip{color:#c6d0dc}
+#voiceDialog .vsPrivacy{font-size:12px;color:#92a0b4}
+.vsBar,.vsBar label,.vsReadout{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vsBar>i,.vsReadout>i{flex:1}
+.vsBar label,.vsReadout,.vsReadout .vsHertz{font-size:12px;color:#a9b6c6}
+.vsBar button,.vsBar select,.vsBar input{font-size:13px;padding:6px 11px}
+.vsBar input{width:70px;background:#151b21;border:1px solid #3b4858;border-radius:7px}
+.vsBar button.vsStop{color:#ffb6a4;border-color:#725344;background:#372824}
+.vsBar #vsPlay{min-width:80px}
+#vsScope{max-width:min(225px,66vw)}
+#voiceDialog .switch button{padding:7px 12px;font-size:15px;font-weight:600}
+.vsPlot{border-radius:11px;padding:8px 9px;background:#10161c;border:1px solid #2b3843}
+.vsReadout{gap:6px 18px;margin:0 4px 6px;font-variant-numeric:tabular-nums}
+.vsReadout b{font:600 19px Consolas,monospace;margin-left:4px}
+.vsCurrent b{color:#79b6ff}
+.vsTarget b{color:var(--mint)}
+.vsReadout strong{font-weight:500;color:var(--text);font-size:14px}
+.vsMeter{width:76px;height:5px;border-radius:4px;overflow:hidden;background:#2e3b4a}
+.vsMeter i{background:#79b6ff;width:0;height:100%;display:block}
+.vsPlot canvas{height:132px;cursor:default;touch-action:pan-y}
+#voiceDialog canvas{height:clamp(130px,22dvh,188px)}
+#vsProgress{height:4px;border-radius:8px;overflow:hidden;background:#354453}
+#vsProgress i{display:block;width:0;height:100%;background:var(--mint);transition:width .12s linear}
+#vsScores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;border:1px solid #2e3843;border-radius:10px;overflow:hidden;background:#2e3843}
+#vsScores div{background:#151b21;color:#9eaec1;padding:9px 12px;font-size:12px}
+#vsScores b{display:block;color:#e8edf6;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+#vsScores div:first-child b,#vsScores div:nth-child(2) b{color:var(--mint)}
+#vsStatus{flex:1}
+#vsHistory{border-top:1px solid #303941;padding-top:11px;color:#adbacc;font-size:13px}
+#vsHistory summary{cursor:pointer}
+#vsHistory>div{padding:8px 0 0;display:grid;gap:5px}
+#vsHistory b{font-weight:500;flex:1;color:#e4ebf5}
+#vsHistory button{padding:4px 7px;color:#ffbfb5}
+#vsRecording{position:absolute;inset:0;z-index:2;pointer-events:none}
+#vsRecording .vsPlot{height:100%;display:flex;flex-direction:column}
+#vsRecording canvas{min-height:0;flex:1}
+@media(max-width:680px){
+ #voiceDock,#voiceDialog{padding:10px}
+ #voiceDock .vsBar,.vsReadout{gap:6px}
+ #voiceDock .vsBar>strong,#voiceDock .vsBar>i,.vsMeter,.vsHertz{display:none}
+ #voiceDock .vsBar :is(button,input,select){font-size:12px;padding:5px 7px}
+ #voiceDock #vsTrack{margin-left:auto}
+ #voiceDialog .switch button{padding:6px 9px;font-size:13px}
+ #voiceDialog>*+*{margin-top:10px}
+ #voiceDialog p,#voiceDock p{font-size:12px}
+ .vsReadout .vsTarget{margin-left:6px}
+ .vsReadout strong{font-size:12px;margin-left:auto}
+ .vsReadout b{font-size:16px;margin-left:1px}
+ .vsPlot canvas{height:103px}
+ #vsScores div{padding:6px}
+ #vsScores b{font-size:14px}
+ #vsHistory .vsBar{font-size:12px}
+}
+body.practicing #voiceDock{position:relative;top:auto}
+@media(max-height:600px){#voiceDock{position:relative;top:auto}}
+@media(max-width:980px),(max-height:810px){
+ #voiceDock{padding:8px 11px}
+ #voiceDock .vsPlot canvas{height:clamp(70px,10dvh,98px)}
+ #voiceDock>*+*{margin-top:5px}
+}

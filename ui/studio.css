@@ -1,93 +1,256 @@
-.tracks{flex-wrap:wrap}
-.tracks button{padding:6px 15px}
-/* Keep both tool groups in one grid cell so switching views cannot rewrap the row. */
-.trackAside{display:grid;margin-left:auto;align-items:center;justify-items:end}
-.trackAside>*{grid-area:1/1}
-.smallTools{display:flex;gap:8px}
-body:not(.practicing) .smallTools,body.practicing #stat{visibility:hidden}
-.legends{flex-wrap:wrap;row-gap:6px}
-@media(max-width:850px){
- .legends #model{order:1;flex-basis:100%;font-size:11px;letter-spacing:0}
- .legends #model+i{display:none}
+/* One viewport, with independent scroll areas for the song and the active view. */
+body{display:flex;flex-direction:column;height:100dvh;background:
+ radial-gradient(ellipse 85% 105% at 5% 4%,#1d293033,transparent 75%),var(--bg)}
+header,.player{flex:none}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+#studio{
+ --side:clamp(294px,22vw,396px);--space:clamp(14px,calc(6dvh - 36px),32px);
+ flex:1;min-height:0;display:grid;
+ grid-template-columns:var(--side) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+ column-gap:clamp(30px,4vw,84px);padding-top:var(--space)
 }
-.keyPad,#mixDesk,#mixDesk label,.graphFooter,.graphFooter div{display:flex;align-items:center}
-.keyPad{gap:2px;padding:4px;background:#171a20;border:1px solid var(--edge);border-radius:11px}
-.keyPad span{color:var(--muted);padding:0 7px;font-size:13px}
-#studio .keyPad button{padding:0;width:33px;height:34px;border-color:transparent;background:none;font:18px 'Segoe UI';border-radius:7px}
-#studio .keyPad button:hover{background:#2a3038}
-#studio #keyValue{width:52px;font:600 14px 'Segoe UI','Microsoft Yahei';background:#252c34}
-#studio #keyValue.changed{color:var(--mint);background:#203d35;font:600 17px Consolas}
-#mixDesk{margin-top:10px;padding:9px 14px;gap:16px;background:#171c21;border:1px solid #303943;border-radius:12px;font-size:13px}
+.songRail,.workspaceBody{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3c4655 transparent}
+.songRail{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);padding:3px 4px 5px;margin-inline:-4px}
+.workspace,.workspaceBody{display:flex;flex-direction:column}
+.workspace{min-height:0;min-width:0}
+.workspaceBody{flex:1}
+.workspaceBody>*{flex:none}
+.workspaceBody .panel{margin-top:16px}
+.song{border-bottom:1px solid var(--edge);padding-bottom:12px;gap:4px}
+#pages{display:flex;gap:clamp(18px,2vw,38px)}
+#pages button{
+ background:transparent;border:0;border-radius:0;color:var(--muted);
+ padding:4px 2px;font-size:clamp(17px,1.25vw,21px);font-weight:600;gap:10px;position:relative
+}
+#pages svg{width:1.1em;height:1.1em}
+#pages button:hover,#pages .on{color:var(--text)}
+#pages .on svg{color:var(--mint)}
+#pages .on:after{content:"";position:absolute;inset:auto 0 -13px;height:3px;background:var(--mint);border-radius:4px}
+.song .bare{padding:7px 12px;color:#b9c4d2;font-size:14px}
+.song .bare:hover{color:var(--text)}
+.song #export{border-color:var(--edge);margin-left:8px}
+.legends{flex-wrap:wrap;row-gap:6px}
+.legends #model{letter-spacing:0}
+
+/* Artwork and song tools */
+.artwork{
+ position:relative;isolation:isolate;
+ aspect-ratio:1;border-radius:18px;margin:0 auto;background:linear-gradient(135deg,#6d92a4,#325667 45%,#21313f);
+ box-shadow:0 12px 35px #0004
+}
+.artwork:before{
+ content:"";position:absolute;inset:6% 6% 0;z-index:-1;background:var(--cover,none) center/cover;
+ opacity:.24;filter:blur(28px);border-radius:inherit;pointer-events:none
+}
+#songCover{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:inherit;overflow:hidden;padding:0;cursor:zoom-in}
+#songCover:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff15}
+#songCover:hover:after{box-shadow:inset 0 0 0 2px var(--mint)}
+.vinyl{
+ position:absolute;inset:10%;border-radius:50%;display:grid;place-items:center;
+ background:radial-gradient(circle,#88e8c6 0 21%,#162328 21.5% 23%,transparent 23.5%),
+ repeating-radial-gradient(circle,#ffffff0c 0 1px,transparent 1px 4px),
+ conic-gradient(from 25deg,#0b151c,#405564,#0a121a 29%,#14202b,#49616d,#0c161f 76%,#0b151c);
+ box-shadow:0 7px 18px #0006,inset 0 0 0 3px #111a22
+}
+.vinyl svg{width:17%;color:#103031}
+.songInfo{min-width:0}
+#title{
+ font-size:clamp(16px,1.19vw,21px);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;
+ -webkit-box-orient:vertical;overflow-wrap:anywhere;white-space:normal;text-wrap:balance
+}
+.songFacts,#songLength,.keyPad,.keyPad span,#mixDesk,#mixDesk label,.graphFooter,.graphFooter div{display:flex;align-items:center}
+.songFacts{margin-top:7px;gap:12px;font-size:13px;color:var(--muted);flex-wrap:wrap;row-gap:2px}
+#songLength{gap:6px;font-variant-numeric:tabular-nums}
+#songLength svg{width:15px;height:15px}
+#stat:before{content:"";display:inline-block;background:#536071;width:3px;height:3px;border-radius:50%;margin:0 12px 3px 0}
+#stat strong{color:#ced9e6;font:14px Consolas,monospace;margin-left:4px}
+#continuePractice{margin-top:9px}
+.tracks{display:grid;gap:10px}
+#mode{background:#ffffff06;border-color:var(--edge);border-radius:12px}
+#mode:has([data-track=vocals][hidden]){display:none}
+#mode button{padding:8px 3px;font-size:14px;gap:6px;flex:1}
+#mode svg{width:16px;height:16px}
+#mode button:hover{background:#ffffff0c;color:white}
+#mode .on{background:#254139;color:var(--mint);border-color:#75e6bf27}
+.keyPad{gap:3px}
+.keyPad span{color:#bbc6d5;gap:9px;flex:1;padding-left:5px}
+.keyPad svg{width:17px;height:17px}
+.keyPad button{width:37px;height:34px;padding:0;border-radius:8px;font-size:18px;background:#ffffff07;border-color:var(--edge)}
+.keyPad button:hover{background:#ffffff10}
+#keyValue{width:58px;font-size:14px;font-weight:600;background:none;border-color:transparent}
+#keyValue:hover{color:var(--mint)}
+#keyValue.changed{color:var(--mint);background:#203d35;font:600 17px Consolas}
+.trainingBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding-top:var(--space);border-top:1px solid var(--edge)}
+.trainingBar h2{font-size:14px;color:var(--muted);grid-column:1/-1;margin-bottom:3px;font-weight:500}
+.trainingBar button{
+ border-radius:10px;background:#ffffff06;border-color:var(--edge);gap:10px;
+ padding:clamp(9px,1.3dvh,15px) 6px;color:#d5dce6
+}
+.trainingBar button:hover{background:#ffffff0e;color:#fff;border-color:#ffffff2e}
+.trainingBar svg{color:var(--mint);width:18px;height:18px}
+#wholeTake svg{color:#ff989d}
+#fileTake svg,#reviewOpen svg{color:#9cbffd}
+#weakLines svg{color:#f1bf7c}
+#drillOpen svg{color:#beacf9}
+
+/* Playback stays in reach when the lyrics or analysis scroll. */
+.player{grid-column:1/-1;margin-top:var(--space);border-top:1px solid var(--edge)}
+.controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(18px,2.6vw,56px);padding:clamp(14px,2.3dvh,30px) 0}
+.transport,.playOptions,.timeline{display:flex;align-items:center}
+.transport{gap:clamp(5px,.75vw,15px)}
+.transport .bare,.volume .bare{width:36px;height:36px;padding:5px}
+.transport .bare svg{width:22px;height:22px}
+.transport .edge,.playOptions{color:#aab5c6}
+.transport .edge svg{width:18px;height:18px}
+.transport .step{font:600 14px Consolas,monospace}
+#play{border-radius:50%;width:clamp(46px,3.6vw,56px);aspect-ratio:1;padding:0;box-shadow:0 3px 24px #72f5bf16}
+#play svg{width:48%;height:48%}
+.timeline{min-width:0;gap:16px;font:15px Consolas,monospace}
+#time{color:var(--mint)}
+#duration{color:var(--muted)}
+.waveTrack{flex:1;min-width:0;position:relative}
+#wave{height:clamp(36px,4.8dvh,55px);cursor:pointer}
+#seekHint{position:absolute;bottom:calc(100% + 6px);transform:translateX(-50%);z-index:1;pointer-events:none;
+ font-size:13px;color:#eef8f5;padding:4px 8px;border:1px solid #3c464e;border-radius:7px;background:#232b33}
+#seekHint:after{content:"";position:absolute;top:calc(100% + 7px);left:50%;width:1px;height:var(--wave-height);background:#ffffffb0}
+.playOptions{gap:clamp(8px,.9vw,18px)}
+.playOptions button{font-size:14px;padding:7px 9px}
+.playOptions select{color:var(--text);font-size:14px;background-color:#ffffff07;border-color:var(--edge)}
+select option{background:#20262f;color:var(--text)}
+.volume{gap:4px}
+.volume input{width:clamp(72px,6vw,120px);height:20px;margin:0;accent-color:var(--mint);cursor:pointer}
+#vol{-webkit-appearance:none;background:transparent}
+#vol::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--mint) var(--level,85%),#46515c var(--level,85%))}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;height:12px;width:12px;border-radius:50%;background:var(--mint);margin-top:-4px}
+#mixDesk{padding:10px 0;gap:16px;border-bottom:1px solid var(--edge);font-size:13px}
 #mixDesk label{gap:12px;flex:1;min-width:0;white-space:nowrap}
 #mixDesk input{flex:1;min-width:32px;height:5px;accent-color:var(--mint);cursor:pointer}
 #mixDesk #musicGain{accent-color:#91bdff}
 #mixDesk output{width:38px;font:15px Consolas;text-align:right;color:#a7f2cd}
 #mixDesk label+label output{color:#a8cbff}
 #mixDesk button{padding:5px 10px;background:#232a32}
-#mixDesk button:hover,.lineRange:hover{background:#313c46}
-body.mixing #songLines{height:calc(100dvh - 442px)}
-#lineLive{font:600 17px Consolas;min-width:46px;color:var(--mint);border-left:1px solid #39444c;padding-left:12px}
-#lineLive.uncertain,.lineRange.uncertain{color:var(--gold)}
-#highFilter,#lineAnalysis,.rangeToggle{font-size:13px;padding:5px 9px}
-.rangeToggle{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;color:#bdccdb}
-.rangeToggle input{margin:0;width:15px;height:15px;accent-color:var(--mint);cursor:pointer}
-.rangeToggle:has(:checked){color:var(--mint)}
-.lineRange{font:14px Consolas,monospace;padding:6px 8px;color:#bdccdb;background:#222a32;border:1px solid #35414c;min-width:111px;margin-right:15px;gap:9px}
-.lineRange:after{content:'';width:5px;height:5px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin-top:-3px}
-.lineRange[aria-expanded=true]{border-color:#4a8972;background:#203d35;color:var(--mint)}
-.lineRange[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px}
-.lineRange.peak{color:#ffa6a1;border-color:#6d4747;background:#38282c}
-.phrase.current .lineRange:not(.peak,.uncertain){background:#24453e;border-color:#416857;color:#acffdc}
-.phrase:has(.melodyDetail){grid-template-rows:minmax(calc(var(--jp)*3.45),auto) auto;row-gap:0}
-.melodyDetail{grid-column:2/-1;background:#11171c;border:1px solid #34434b;border-radius:12px;padding:9px 12px;margin:0 0 14px;min-width:0}
-.graph{position:relative}.graph canvas{height:138px;cursor:pointer}
-.graph i{position:absolute;top:4px;bottom:4px;width:2px;background:white;pointer-events:none}
-.graphFooter{margin:5px 0 0;justify-content:space-between;gap:6px;color:var(--muted);font-size:12px;flex-wrap:wrap}
-.graphFooter div{gap:7px}.graphFooter button{font:14px Consolas;padding:4px 10px;color:var(--mint)}.graphFooter svg{width:15px}
-#noHigh{text-align:center;padding:45px 12px}
-@media(max-width:1000px){
- #studio .tracks button{padding:6px 9px}
- .keyPad span{display:none}
- .lineRange{margin-right:6px;min-width:93px;font-size:13px}
+#mixDesk button:hover{background:#313c46}
+
+@media(min-width:1800px) and (min-height:930px){
+ .bar,.song .bare,.trainingBar button,#mode button,.keyPad span,.playOptions button,.playOptions select{font-size:15px}
+ .lyricTools,.songFacts{font-size:14px}
+ .lineInfo h2,#stat strong,.timeline{font-size:16px}
+ .rightPart .bare{width:42px;height:42px}
 }
-@media(max-width:800px){
- #mixDesk{gap:10px;flex-wrap:wrap;padding:9px 12px}
- #mixDesk label{gap:6px;flex-basis:42%}
+@media(max-width:1260px){
+ #mode button{font-size:13px;gap:4px}
+ #mode svg{width:14px;height:14px}
+ .song .bare{padding:6px 8px;font-size:13px}
+ .legends #model{order:1;flex-basis:100%}
+ .legends #model+i{display:none}
+}
+/* The cover gets the space left over after the title, resume action and tools. */
+@media(min-width:981px) and (min-height:701px){
+ .songRail{grid-template-rows:minmax(92px,var(--side)) auto auto auto;align-content:start}
+ .intro{display:contents}
+ .artwork{height:100%;max-width:100%}
+}
+@media(min-width:981px) and (max-height:900px){
+ .trainingBar{gap:7px}
+ .trainingBar button{padding-block:8px}
+ .tracks{gap:8px}
+ .trainingBar h2{margin:0}
+}
+@media(min-width:981px) and (max-height:700px){
+ .songRail{align-content:start}
+ .intro{display:flex;align-items:center;gap:14px}
+ .artwork{width:25%;flex:none;margin:0;border-radius:10px}
+ #title{font-size:16px}
+ .songFacts{gap:4px;font-size:12px}
+ #stat:before{display:none}
+}
+@media(max-width:980px){
+ #studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(330px,1fr) auto;min-height:min-content;--space:12px;row-gap:12px}
+ .workspace{contain:size}
+ body.practicing #studio:has(#voiceDock:not([hidden])){grid-template-rows:auto minmax(620px,1fr) auto}
+ .songRail{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;overflow:visible;margin:0;padding:0}
+ .intro,.tracks{display:flex;align-items:center;gap:12px}
+ .intro{min-width:0}
+ .artwork{width:60px;border-radius:10px;flex:none;margin:0}
+ .songInfo{flex:1}
+ #title{font-size:17px;display:block;white-space:nowrap}
+ .songFacts{margin-top:4px}
+ #stat{font-size:12px}
+ #continuePractice{margin-top:4px}
+ .trainingBar{grid-column:1/-1;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;border:none;padding:0}
+ .trainingBar h2,.keyPad span{display:none}
+ .trainingBar button{padding:7px 3px;font-size:13px;gap:6px}
+ .trainingBar svg{width:16px;height:16px}
+ #mode button{padding:5px 7px}
+ .keyPad button{width:29px;height:30px}
+ #keyValue{width:38px;font-size:13px}
+ .tracks{gap:8px}
+ .song{padding-bottom:8px}
+ #pages .on:after{bottom:-9px}
+ .player{margin:0;position:sticky;bottom:0;background:var(--bg);z-index:4}
+ .controls{padding:12px 0;gap:10px 16px;grid-template-columns:auto auto;justify-content:space-between}
+ .timeline{grid-area:1/1/2/-1;font-size:14px;gap:10px}
+ #wave{height:30px}
+ #play{width:42px}
+ #mixDesk{gap:8px;flex-wrap:wrap}
+ #mixDesk label{gap:6px;flex-basis:35%}
  #mixDesk input{width:60px}
  #mixDesk button{display:none}
- .lyricTools{flex-wrap:wrap;height:auto;min-height:54px;padding:8px 0}
- .lineRange{font-size:12px;min-width:78px;padding:6px;gap:6px}
- #lineLive{font-size:14px;min-width:34px;padding-left:7px}
- #highFilter,#lineAnalysis,.rangeToggle{font-size:12px;padding:5px}
- .melodyDetail{grid-column:1/-1}
 }
-@media(max-width:600px){
- .tracks>i{display:none}.tracks{justify-content:space-between}
- #studio .tracks #mode button{padding:5px 7px;font-size:12px}
- #mode button svg{display:none}
- #studio .keyPad button{width:25px;height:30px;font-size:15px}
- #studio #keyValue{width:38px;font-size:12px}
+@media(max-width:780px){
+ .songRail{grid-template-columns:minmax(0,1fr);gap:8px}
+ .tracks{justify-content:space-between}
+ .keyPad{flex:1}
+ .keyPad span{display:flex;justify-content:flex-end;margin-right:8px}
+ #mode button{padding-inline:10px}
+ .trainingBar{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .trainingBar button{padding-block:6px}
+}
+@media(max-width:640px){
+ #studio{--space:9px;row-gap:9px}
+ .artwork{width:48px}
+ #title{font-size:16px}
+ .songInfo:has(#continuePractice:not([hidden])) .songFacts{display:none}
+ .songFacts{font-size:12px;margin-top:2px}
+ #stat strong{font-size:13px}
+ #pages{gap:15px}
+ #pages button{font-size:15px;gap:5px}
+ .song .bare{padding:6px 7px;font-size:0;gap:0}
+ .song #export{border-color:transparent;margin:0}
+ .song{gap:0;padding-bottom:5px}
+ #pages .on:after{bottom:-6px;height:2px}
+ #mode svg,.keyPad span{display:none}
+ .keyPad{flex:0 0 auto;margin-left:auto}
+ #mode button{padding:4px 7px}
+ .trainingBar button{font-size:12px}
+ .controls{padding-block:8px 12px;gap:6px 0}
+ .playOptions,.transport{gap:2px}
+ .playOptions button{padding:5px;font-size:12px}
+ .playOptions select{padding:5px 3px;font-size:13px}
+ .transport .bare,.volume .bare{width:30px;height:32px;padding:4px}
+ .transport .bare svg{width:19px;height:19px}
+ .transport .edge svg{width:16px;height:16px}
+ #play{width:38px}
+ #wave{height:26px}
+ #mixDesk label{gap:3px;font-size:12px}
+ #mixDesk output{font-size:12px;width:27px}
+ .transport .step{font-size:12px}
+}
+@media(max-width:460px){
+ .controls{grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px}
+ .playOptions{display:contents}
+ .timeline{grid-column:1/3;gap:7px}
+ .volume{grid-area:1/3;gap:0}
+ .volume input{width:48px}
+ .playOptions select{width:100%}
+ .playOptions button{gap:5px;padding-inline:3px}
+}
+@media(max-width:365px){
+ .controls{column-gap:3px}
+ .volume input{width:38px}
+ #mode button{font-size:12px;padding-inline:5px}
  .tracks{gap:3px}
- .rightPart .lineRange{grid-column:1/3;margin:3px 0;min-width:0;font-size:11px;padding:4px}
- .rightPart:has(.lineRange:not([hidden])){display:grid;grid-template-columns:auto auto;margin:5px 0}
- .rightPart:has(.lineRange:not([hidden])) .tune{grid-column:1/3;padding:3px}
- #studio .lyricTools{gap:4px}
- #studio .lyricTools #highFilter{width:82px}
- #studio .lyricTools #follow{padding:4px 2px}
- #studio .lyricTools i{min-width:0}
- #studio .lyricTools #lineLive{min-width:28px;padding-left:4px}
- #studio .lyricTools #smaller,#studio .lyricTools #larger{padding:4px 2px}
- .lyricTools h2{font-size:14px}
- #studio .lyricTools .bare{font-size:12px;padding:4px}
- #counter{font-size:11px}
- .graphFooter{font-size:11px}
- .graph canvas{height:110px}
-}
-@media(max-width:375px){
- .lyricTools #counter{display:none}
-}
-@media(max-width:940px){
- body.mixing .controls .volume{display:flex}
- body.mixing .volume input{width:64px}
- body.mixing .volume button{padding:5px}
+ .keyPad button{width:26px}
+ .playOptions #lineRepeat{font-size:0;gap:0}
+ .transport .bare{width:26px}
 }

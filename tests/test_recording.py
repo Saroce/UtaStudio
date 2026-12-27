@@ -81,15 +81,16 @@ class RecordingTest(unittest.TestCase):
         base = f'http://{server.HOST}:{http.server_port}'
         self.enterContext(patch.multiple(server, LIB=library, PORT=http.server_port,
                                          BASE=base, busy=threading.Lock()))
+        self.enterContext(patch.object(server, 'queue_slot', server.QueueSlot(server.busy)))
         worker = threading.Thread(target=http.serve_forever, args=(.02,), daemon=True)
         worker.start()
         self.addCleanup(worker.join, 2)
         self.addCleanup(http.shutdown)
         raw = wav(tone())
 
-        def post(body=raw, mime='audio/wav'):
+        def post(body=raw, mime='audio/wav', more='0'):
             request = Request(base + '/recording/analyze', data=body,
-                              headers={'X-VocalScope': '1', 'Content-Type': mime})
+                              headers={'X-VocalScope': '1', 'Content-Type': mime, 'X-More-Parts': more})
             with urlopen(request, timeout=5) as response:
                 return json.load(response)
 
@@ -100,9 +101,26 @@ class RecordingTest(unittest.TestCase):
             with self.assertRaises(HTTPError) as exc:
                 post(data, mime)
             self.assertEqual(exc.exception.code, 400)
+        self.assert_a4(post(more='1'))
+        self.assertFalse(server.queue_slot.acquire(False))
         self.assert_a4(post())
+        self.assertTrue(server.queue_slot.acquire(False))
+        server.queue_slot.release()
         self.assertFalse(server.busy.locked())
         self.assertEqual(list(library.iterdir()), [])
+
+    def test_abandoned_foreground_request_releases_queue(self):
+        mutex = threading.Lock()
+        slot = server.QueueSlot(mutex)
+        with patch.object(server.time, 'monotonic', return_value=15):
+            with mutex:
+                slot.defer(5)
+            self.assertFalse(slot.acquire())
+            self.assertFalse(mutex.locked())
+        with patch.object(server.time, 'monotonic', return_value=21):
+            self.assertTrue(slot.acquire())
+            self.assertTrue(mutex.locked())
+            slot.release()
 
     def test_failed_model_falls_back(self):
         (self.root / 'rmvpe.onnx').touch()

@@ -15,7 +15,8 @@ class Launcher {
       if (args.Length == 2 && args[0]=="--practice" && System.Text.RegularExpressions.Regex.IsMatch(args[1],"^[a-f0-9]{24}$"))
         options = " --practice " + args[1];
       string python = Path.Combine(root, @".venv\Scripts\pythonw.exe");
-      if (!File.Exists(python) || !File.Exists(Path.Combine(root, @".venv\ready"))) {
+      if (!File.Exists(python) || !File.Exists(Path.Combine(root, @".venv\ready")) ||
+          !File.Exists(Path.Combine(root, @".venv\Lib\site-packages\fontTools\__init__.py"))) {
         Process.Start(new ProcessStartInfo(Path.Combine(root, "start.cmd")) {
           WorkingDirectory = root, UseShellExecute = true
         });
